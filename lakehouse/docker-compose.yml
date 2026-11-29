@@ -35,6 +35,7 @@ services:
   minio:
     image: ${MINIO_IMAGE}
     container_name: minio
+    restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
@@ -74,6 +75,7 @@ services:
   iceberg-rest:
     image: ${ICEBERG_REST_IMAGE}
     container_name: iceberg-rest
+    restart: unless-stopped
     depends_on:
       minio-init:
         condition: service_completed_successfully
@@ -93,6 +95,7 @@ services:
   trino:
     image: ${TRINO_IMAGE}
     container_name: trino
+    restart: unless-stopped
     depends_on:
       - iceberg-rest
     environment:
@@ -116,6 +119,7 @@ services:
         AWS_SDK_BUNDLE_VERSION: ${AWS_SDK_BUNDLE_VERSION}
     image: ${SPARK_IMAGE}
     container_name: spark-master
+    restart: unless-stopped
     hostname: spark-master
     command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master"]
     depends_on:
@@ -135,6 +139,7 @@ services:
   spark-worker:
     image: ${SPARK_IMAGE}
     container_name: spark-worker
+    restart: unless-stopped
     hostname: spark-worker
     command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
     depends_on:
@@ -156,6 +161,7 @@ services:
   postgres:
     image: ${POSTGRES_IMAGE}
     container_name: postgres
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -210,6 +216,7 @@ services:
   prometheus:
     image: ${PROMETHEUS_IMAGE}
     container_name: prometheus
+    restart: unless-stopped
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
@@ -223,10 +230,12 @@ services:
   statsd-exporter:
     image: ${STATSD_IMAGE}
     container_name: statsd-exporter
+    restart: unless-stopped
 
   grafana:
     image: ${GRAFANA_IMAGE}
     container_name: grafana
+    restart: unless-stopped
     depends_on:
       - prometheus
     environment:
