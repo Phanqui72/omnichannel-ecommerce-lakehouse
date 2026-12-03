@@ -2,7 +2,7 @@
 
 Tài liệu ghi lại **những gì đã làm** ở tầng dữ liệu, **mỗi file code để làm gì**, và **Silver đã làm sạch những gì**. Đọc cùng `HUONG_DAN_BAN_GIAO.md` (hạ tầng) và `dataset/README.md` (bộ dữ liệu giả lập).
 
-Cập nhật: 03/12/2026 — dataset v2, Silver đơn hàng.
+Cập nhật: 03/12/2026 — dataset v2, toàn bộ tầng Silver (đơn hàng, tồn kho, danh mục, Shopee).
 
 ---
 
@@ -14,7 +14,12 @@ Cập nhật: 03/12/2026 — dataset v2, Silver đơn hàng.
 | `pipelines/ingest/requirements.txt` | Landing | — | `boto3`, `python-dotenv` cho script trên. |
 | `jobs/bronze_ingest.py` | Bronze | Spark (`spark-submit`) | Đọc file landing của **một** `source/entity`, tách phần "phong bì" (`_source`, `_batch_id`, `_extracted_at`, `_request`), giữ payload `data` **nguyên chuỗi JSON**, thêm `_file`, `_ingested_at`. Ghi bảng `bronze.<source>_<entity>` partition theo `dt` bằng `overwritePartitions` → chạy lại không nhân đôi. Dòng hỏng (thiếu phong bì) thì dừng job. |
 | `scripts/reload_landing_bronze.ps1` | Landing + Bronze | PowerShell | Nạp lại toàn bộ: xoá landing → replay → Bronze cho mọi entity (đọc danh sách từ `dataset/_reference/summary.json`) → đếm số dòng bằng Trino và so với `summary.json`. Tuỳ chọn `-SkipLanding`, `-Only`, `-VerifyOnly`. |
-| `jobs/silver_orders.py` | Silver | Spark (`spark-submit`) | Làm sạch đơn hàng Nhanh: 3 bảng `stg_nhanh__orders`, `stg_nhanh__order_lines`, `stg_nhanh__order_line_combo_items`. Chi tiết ở mục 3. |
+| `jobs/silver_orders.py` | Silver | Spark (`spark-submit`) | Làm sạch đơn hàng Nhanh: 3 bảng `stg_nhanh__orders`, `stg_nhanh__order_lines`, `stg_nhanh__order_line_combo_items`. Ghi incremental bằng MERGE. Chi tiết ở mục 3. |
+| `jobs/silver_common.py` | Silver | (thư viện) | Hàm dùng chung cho 3 job dưới: tạo Spark, `with_retry` (thử lại khi catalog bận), `latest_snapshot` (lấy lần chụp mới nhất), `latest_per_key` (bỏ trùng), `replace_table` (ghi đè cả bảng), `null_if`, `js` (đọc trường JSON). Không chạy trực tiếp. |
+| `jobs/silver_inventory.py` | Silver | Spark | Tồn kho SKU × kho × ngày và dòng phiếu kho (cờ `is_deleted`); cuối job đối soát tồn = Σ phiếu. Mục 4. |
+| `jobs/silver_catalog.py` | Silver | Spark | Sản phẩm, combo (bản hiện tại + lịch sử), kho, thương hiệu, danh mục Nhanh và 7 file nhập tay. Mục 5. |
+| `jobs/silver_shopee.py` | Silver | Spark | Hiệu quả sản phẩm (listing + phân loại), quảng cáo (chiến dịch + tổng ngày), đánh giá. Mục 6. |
+| `scripts/run_silver.sh` | Silver | Git Bash | Chạy 4 job Silver theo thứ tự, tự đặt `MSYS_NO_PATHCONV=1`. Log đầy đủ lưu ở `logs/silver/<thời điểm>/`, màn hình chỉ hiện kết quả; cuối cùng báo job nào lỗi. `--full` để tính lại toàn bộ. |
 
 Quy ước đặt tên bảng Silver theo dự án thật: `stg_<nguồn>__<thực thể>` (2 dấu gạch dưới giữa nguồn và thực thể).
 
@@ -166,29 +171,141 @@ Tính bằng hai cách độc lập (Python thuần đọc file dataset, và PyS
 
 ---
 
-## 4. Chạy
+## 4. Silver tồn kho — `jobs/silver_inventory.py`
 
-Đứng ở `D:\TLCN\lakehouse` (Git Bash dùng `cd /d/TLCN/lakehouse`):
-
-```bash
-# Lần đầu (hoặc khi đổi logic): đọc toàn bộ Bronze
-docker compose exec -T spark-master /opt/spark/bin/spark-submit /opt/spark/jobs/silver_orders.py --full
-
-# Hằng ngày: chỉ 14 ngày gần nhất
-docker compose exec -T spark-master /opt/spark/bin/spark-submit /opt/spark/jobs/silver_orders.py
-
-# Một khoảng ngày
-docker compose exec -T spark-master /opt/spark/bin/spark-submit /opt/spark/jobs/silver_orders.py --start 2026-11-01 --end 2026-11-08
+```
+bronze.nhanh_inventory ─────────────────────────► silver.stg_nhanh__inventory         1 dòng / SKU × kho × ngày
+bronze.nhanh_inventory_bills ──┬────────────────► silver.stg_nhanh__inventory_bills   1 dòng / dòng phiếu
+bronze.nhanh_inventory_bills_deleted ┘ (is_deleted)
 ```
 
-Job in ra số đơn ghi mới/cập nhật, số dòng 3 bảng và số đơn theo từng cờ — so với mục 3.6.
+### 4.1 Các bước làm sạch
 
-Chạy lại lần 2 ngay sau lần đầu: "Đơn ghi mới/cập nhật lần này" và "Đơn được cập nhật lại cờ" đều phải là **0**, số dòng 3 bảng giữ nguyên và **không có snapshot mới** — đó là kiểm tra idempotent.
+| # | Bước | Làm gì | Vì sao |
+|---|---|---|---|
+| 1 | Tách kho | Mỗi bản ghi Bronze là 1 SP kèm mảng `depots` → `explode` thành mỗi kho một dòng | Báo cáo tồn theo kho / nhóm kho |
+| 2 | Đặt tên theo quy ước | `available_qty` = "Có thể bán" (**cột chính**), `remain_qty` = "Tồn", `reserved_qty = remain − available` (đang giữ cho đơn chưa xuất), `holding/shipping/transferring/damaged_qty` | Quy ước đã chốt: tồn dùng để bán là "Có thể bán". Sửa chính tả `transfering` của nguồn |
+| 3 | Bỏ trùng + cờ | Một ngày bị chụp 2 lần thì giữ lần mới nhất; `is_negative_stock` khi `remain < 0` hoặc `available < 0` | Nhanh cho phép bán âm (đơn Admin không chặn tồn) |
+| 4 | Ghi theo ngày | Partition `snapshot_date`; lần đầu ghi toàn bộ, sau đó chỉ ghi lại 7 ngày gần nhất bằng `overwritePartitions` | Ảnh chụp ngày cũ không đổi; chạy lại không nhân đôi |
+| 5 | Phiếu kho | Đổi tên, `bill_date` → DATE, `signed_quantity` (+ nhập, − xuất); `order_id`, `supplier_id`, `related_depot_id` = 0 → NULL | Cộng `signed_quantity` ra tồn; NULL rõ nghĩa hơn số 0 |
+| 6 | Cờ xoá | `is_deleted`, `deleted_at` từ nhật ký xoá | Phiếu tạo nhầm vẫn nằm trong dữ liệu Nhanh; tồn chỉ tính phiếu chưa xoá |
+| 7 | Ghi lại cả bảng phiếu | ~262 nghìn dòng → `CREATE OR REPLACE` mỗi lần | Đơn giản, luôn đúng cờ xoá đến muộn |
+| 8 | **Đối soát** | Tồn cuối của ngày mới nhất so với Σ `signed_quantity` của phiếu chưa xoá, từng kho × SP | Chứng minh tồn kho và phiếu kho khớp nhau. Kỳ vọng 0 ô lệch |
+
+Nhóm kiểu phiếu (`bill_mode_group`: nhập hàng, xuất bán, chuyển kho, hao hụt...) sẽ gắn ở dbt bằng seed `seed_nhanh_bill_mode`, không ghi cứng trong Spark.
+
+### 4.2 Cột
+
+**`stg_nhanh__inventory`**: `snapshot_date`, `product_id`, `depot_id`, `available_qty`, `remain_qty`, `reserved_qty`, `holding_qty`, `shipping_qty`, `transferring_qty`, `damaged_qty`, `avg_cost`, `is_negative_stock`, `_silver_loaded_at`.
+
+**`stg_nhanh__inventory_bills`**: `bill_line_id` (khoá), `bill_id`, `bill_date`, `created_at`, `bill_type` (1 nhập / 2 xuất), `bill_mode`, `depot_id`, `related_depot_id`, `supplier_id`, `order_id`, `requirement_bill_id`, `product_id`, `sku_code`, `quantity`, `signed_quantity`, `unit_cost`, `product_price`, `discount_amount`, `description`, `is_deleted`, `deleted_at`, `_silver_loaded_at`.
+
+### 4.3 Số mong đợi
+
+| Chỉ số | Giá trị |
+|---|---|
+| `stg_nhanh__inventory` | **1.103.506** dòng (1.044 ngày × SP × kho) |
+| Ô tồn âm (cộng mọi ngày) | 7.120 |
+| `reserved_qty < 0` | 0 |
+| `stg_nhanh__inventory_bills` | **261.697** dòng, trong đó 563 dòng `is_deleted` |
+| Đối soát tồn = Σ phiếu (ngày 09/11/2026) | **0** ô lệch |
+
+---
+
+## 5. Silver danh mục và file nhập tay — `jobs/silver_catalog.py`
+
+Tất cả là bảng nhỏ dạng ảnh chụp → mỗi lần chạy tính lại và ghi đè cả bảng.
+
+### 5.1 Các bước làm sạch
+
+| # | Bước | Làm gì |
+|---|---|---|
+| 1 | Bản hiện tại vs lịch sử | Bảng hiện tại lấy **lần chụp mới nhất**; bảng `_history` giữ **mọi lần chụp** (ngày 1 hằng tháng + mỗi ngày từ 27/10/2026), 1 dòng / khoá / ngày — nền để dbt dựng SCD2 |
+| 2 | Chuẩn hoá | snake_case; giá → DECIMAL; `parentId = -1` → NULL; mã SKU rỗng → NULL; tên `trim` |
+| 3 | Cờ sản phẩm | `is_combo` (type 9), `is_internal` (không có mã SKU: Giao bù, test, Ahamove…), `is_active` (status 1). Giá nhập / giá vốn **chỉ tham khảo** |
+| 4 | Combo | `child_price` = **giá lẻ của SKU con**, không phải giá đã phân bổ. Thành phần trong bảng này là **hiện tại**; tách combo của đơn cũ dùng `stg_nhanh__order_line_combo_items` (thành phần lúc bán) |
+| 5 | Kho | Gắn `depot_group`: `ban_le_hcm` (109169), `ban_le_hn` (181215), `si_van_hanh` (300001), `san_fbs` (236619), `nguyen_lieu` (168523). Gold ghép thành 4 nhóm kho: Tổng = HCM + HN + Vận hành, HCM = HCM + Vận hành… |
+| 6 | File nhập tay | Lấy lần cập nhật file mới nhất; `trim` chuỗi; ngày → DATE; giữ `source_row` (dòng trong Excel) để báo lỗi cho người nhập; **`product_id` thiếu thì tra theo `sku_code`** (268/272 dòng `product_category` không có `product_id` → sau khi tra còn 0) |
+| 7 | Lead time trống | Giữ NULL (10 SKU), Gold dùng mặc định 14 ngày và đưa vào danh sách cần bổ sung |
+
+### 5.2 Bảng và số dòng mong đợi
+
+| Bảng | Dòng | Bảng | Dòng |
+|---|---|---|---|
+| `stg_nhanh__products` | 272 (73 combo) | `stg_manual__category` | 28 |
+| `stg_nhanh__products_history` | 11.486 | `stg_manual__product_category` | 272 |
+| `stg_nhanh__combo_items` | 200 | `stg_manual__shop` | 8 (6 đang hoạt động) |
+| `stg_nhanh__combo_items_history` | 7.439 | `stg_manual__gift_list` | 2 |
+| `stg_nhanh__depots` | 5 | `stg_manual__lead_time` | 129 (10 trống) |
+| `stg_nhanh__brands` | 50 | `stg_manual__purchase_orders` | 111 |
+| `stg_nhanh__categories` | 29 | `stg_manual__shopee_listing_map` | 438 |
+
+---
+
+## 6. Silver Shopee — `jobs/silver_shopee.py`
+
+### 6.1 Các bước làm sạch
+
+| # | Bảng | Bước | Vì sao |
+|---|---|---|---|
+| 1 | product_performance | **Ngày và shop lấy từ `_request`** (`_request.date`, `_request.shop_id`) | Payload của API không có ngày/shop — chỉ tham số gọi API mới có. Đây là lý do Bronze phải giữ `_request` |
+| 2 | product_performance | Bỏ trùng (shop, listing, ngày), giữ lần lấy mới nhất | Crawl Chủ nhật lấy 8 ngày → ngày đầu kỳ bị lấy 2 lần: 170.153 → 148.993 dòng |
+| 3 | product_performance | Chỉ giữ **số đếm và tiền**; bỏ ctr, conversion rate, bounce rate… | Tỉ lệ không cộng được qua nhiều ngày; mart tính lại từ số đếm |
+| 4 | product_performance_models | Tách mảng `models` thành bảng theo phân loại | Phân tích theo màu/size |
+| 5 | ads_campaign_daily | Tiền `expense`, `broad_gmv`, `direct_gmv`, `cpc` **÷ 100.000**; ngày `dd-mm-yyyy` → DATE | API quảng cáo trả tiền nhân 100.000; định dạng ngày khác mọi nguồn khác |
+| 6 | ads_campaign_daily | Bỏ trùng (chiến dịch, ngày), giữ lần lấy mới nhất | Chủ nhật quét lại 14 ngày để cập nhật đơn về muộn: 45.640 → 16.353 dòng |
+| 7 | ads_* | Bỏ roas / cir / ctr / cr | Tính lại ở mart (ROAS = Σ GMV / Σ chi phí, không cộng ROAS từng ngày) |
+| 8 | ads_daily_summary | Cùng cách làm sạch; dùng để **kiểm tổng**: Σ chi phí các chiến dịch = chi phí tổng ngày, từng shop × ngày (kỳ vọng 0 lệch) | Phát hiện thiếu chiến dịch khi crawl |
+| 9 | reviews | Bỏ trùng `comment_id` (khách sửa đánh giá): giữ bản `mtime` mới nhất, gắn `is_edited` | 44.047 → 43.873 dòng, 174 đánh giá đã sửa |
+| 10 | reviews | **Bỏ thông tin cá nhân**: `user_id`, `user_name`, ảnh đại diện, link ảnh (chỉ giữ `image_count`) | Không cần cho phân tích, tránh lưu PII |
+| 11 | reviews | Lý do đánh giá thấp: mảng lồng 2 cấp → mảng tên lý do | Dễ đếm theo lý do |
+
+Tất cả bảng < 250 nghìn dòng → ghi lại cả bảng mỗi lần chạy.
+
+### 6.2 Bảng và số dòng mong đợi
+
+| Bảng | Dòng | Ghi chú |
+|---|---|---|
+| `stg_shopee__product_performance` | **148.993** | Σ `placed_sales` = 11.650.501.700 (không gồm quà tặng) |
+| `stg_shopee__product_performance_models` | **232.150** | |
+| `stg_shopee__ads_campaign_daily` | **16.353** | 19/05 → 09/11/2026; Σ chi phí 248.260.654; Σ GMV 879.183.446 |
+| `stg_shopee__ads_daily_summary` | **350** | 175 ngày × 2 shop; tổng chiến dịch lệch tổng ngày: 0 |
+| `stg_shopee__reviews` | **43.873** | 174 đã sửa, 2.458 có lý do đánh giá thấp |
+
+**Cách kiểm chứng số mong đợi ở mục 4–6:** tính bằng Python thuần đọc thẳng file dataset, và bằng PySpark chạy chính các hàm trong job (đọc landing thay cho Bronze) — 31/31 chỉ số khớp.
+
+---
+
+## 7. Chạy
+
+Đứng ở `D:\TLCN\lakehouse` (Git Bash: `cd /d/TLCN/lakehouse`).
+
+```bash
+# Toàn bộ Silver, lần đầu hoặc sau khi nạp lại Bronze / đổi logic
+bash scripts/run_silver.sh --full
+
+# Chạy thường (orders 14 ngày, tồn kho 7 ngày, còn lại ghi lại cả bảng)
+bash scripts/run_silver.sh
+```
+
+Chạy riêng một job (Git Bash cần `MSYS_NO_PATHCONV=1`, nếu không `/opt/spark/...` bị đổi thành `C:/Program Files/Git/opt/...`):
+
+```bash
+MSYS_NO_PATHCONV=1 docker compose exec -T spark-master /opt/spark/bin/spark-submit /opt/spark/jobs/silver_orders.py --full
+MSYS_NO_PATHCONV=1 docker compose exec -T spark-master /opt/spark/bin/spark-submit /opt/spark/jobs/silver_orders.py --start 2026-11-01 --end 2026-11-08
+MSYS_NO_PATHCONV=1 docker compose exec -T spark-master /opt/spark/bin/spark-submit /opt/spark/jobs/silver_inventory.py --full
+MSYS_NO_PATHCONV=1 docker compose exec -T spark-master /opt/spark/bin/spark-submit /opt/spark/jobs/silver_catalog.py
+MSYS_NO_PATHCONV=1 docker compose exec -T spark-master /opt/spark/bin/spark-submit /opt/spark/jobs/silver_shopee.py
+```
+
+Mỗi job in ra số dòng từng bảng và các kiểm tra (đối soát tồn, tổng quảng cáo) — so với mục 3.6, 4.3, 5.2, 6.2.
+
+Chạy `silver_orders.py` lần 2 ngay sau lần đầu: "Đơn ghi mới/cập nhật lần này" và "Đơn được cập nhật lại cờ" đều phải là **0**, số dòng 3 bảng giữ nguyên và **không có snapshot mới** — đó là kiểm tra idempotent.
 
 ### Kiểm tra bằng Trino
 
 ```sql
--- không trùng khoá
+-- đơn hàng: không trùng khoá
 SELECT count(*), count(DISTINCT order_id) FROM lakehouse.silver.stg_nhanh__orders;
 SELECT count(*), count(DISTINCT order_line_id) FROM lakehouse.silver.stg_nhanh__order_lines;
 
@@ -201,15 +318,44 @@ SELECT count(*) FROM lakehouse.silver.stg_nhanh__order_lines l
 WHERE l.is_combo AND NOT EXISTS (
   SELECT 1 FROM lakehouse.silver.stg_nhanh__order_line_combo_items c WHERE c.order_line_id = l.order_line_id);
 
--- cờ
+-- cờ đơn hàng
 SELECT count_if(is_wholesale), count_if(is_deleted), count_if(has_partial_return), count_if(is_negative_received)
 FROM lakehouse.silver.stg_nhanh__orders;
+
+-- tồn kho theo nhóm kho, ngày mới nhất
+SELECT d.depot_group, sum(i.available_qty) AS co_the_ban, sum(i.remain_qty) AS ton
+FROM lakehouse.silver.stg_nhanh__inventory i
+JOIN lakehouse.silver.stg_nhanh__depots d USING (depot_id)
+WHERE i.snapshot_date = (SELECT max(snapshot_date) FROM lakehouse.silver.stg_nhanh__inventory)
+GROUP BY 1 ORDER BY 1;
+
+-- quảng cáo: ROAS theo loại, tháng 10/2026 (tính từ tổng, không cộng ROAS từng ngày)
+SELECT ad_type, sum(expense) AS chi_phi, sum(broad_gmv) AS gmv, round(sum(broad_gmv) / sum(expense), 2) AS roas
+FROM lakehouse.silver.stg_shopee__ads_campaign_daily
+WHERE ads_date BETWEEN DATE '2026-10-01' AND DATE '2026-10-31'
+GROUP BY 1;
 ```
 
 ---
 
-## 5. Việc tiếp theo
+## 8. Bài học / lỗi đã gặp ở tầng Silver
 
-1. Silver còn lại: `silver_inventory.py` (tồn kho, phiếu kho + `is_deleted`), `silver_catalog.py` (sản phẩm, combo + lịch sử, kho, file nhập tay), `silver_shopee.py` (hiệu quả SP, quảng cáo ÷ 100.000 và đổi ngày `dd-mm-yyyy`, review).
-2. dbt: khai báo các bảng Silver làm `source`, viết test (khoá không trùng, revenue khớp, combo tách đủ, mã trạng thái nằm trong seed), tạo seed `seed_nhanh_order_status`, `seed_nhanh_bill_mode`, `seed_nhanh_sale_channel`, `seed_cost_assumptions`.
-3. Gold: tính lại walkthrough 20 đơn theo dữ liệu v2 và quy ước mới (doanh thu quà = 0, phí TikTok giả định, hai loại doanh thu).
+| Lỗi | Nguyên nhân | Cách sửa |
+|---|---|---|
+| Doanh thu TikTok thừa ~49 triệu | `discount` của Nhanh là chiết khấu **trên 1 đơn vị** | `discount_amount = discount × quantity` |
+| `500: Unknown failure` khi commit | SQLite catalog bị khoá (`SQLITE_BUSY`) | `CATALOG_CLIENTS: "1"` + `journal_mode=WAL&busy_timeout=30000`; job có `with_retry` |
+| Bước làm mới cờ ghi lại cả bảng | MERGE copy-on-write ghi lại mọi file có dòng khớp `ON` | Lọc trước các đơn có cờ đổi |
+| `OCI runtime exec failed: C:/Program Files/Git/opt/spark/...` | Git Bash tự đổi đường dẫn bắt đầu bằng `/` | `MSYS_NO_PATHCONV=1` (đã đặt sẵn trong `run_silver.sh`) |
+| `AnalysisException: Invalid call to dataType on unresolved object` | `F.nullif` của PySpark 3.5 lỗi khi dùng với cột chưa resolve | Hàm `null_if` tự viết bằng `F.when` trong `silver_common.py` |
+| Hiệu quả SP không có ngày/shop | Payload API không chứa | Lấy từ `_request` mà Bronze đã giữ |
+| `silver_inventory --full`: `Lost executor ... exited with code 52` (hết RAM), Spark tự chạy lại nên job vẫn xong nhưng chậm | Bảng tồn kho có ~1.044 partition ngày; Iceberg mặc định mở **song song** 1 file Parquet cho mỗi ngày gặp trong task (fanout), mỗi file giữ bộ đệm nén riêng → 2 GB RAM executor không đủ | `cluster_by` trong `silver_common.py`: chia dữ liệu theo `snapshot_date` + sắp xếp trong task, tắt shuffle của Iceberg (`write.distribution-mode=none`) và tắt fanout → mỗi task ghi lần lượt từng ngày, chỉ 1 file mở tại một thời điểm |
+| Màn hình đầy stack trace `S3FileIO.initialize ...` dù job OK | Iceberg in cảnh báo WARN "Unclosed S3FileIO" kèm stack trace; script cũ chỉ lọc dòng có chữ WARN, không lọc các dòng trace bên dưới | `run_silver.sh` ghi log đầy đủ vào `logs/silver/<thời điểm>/<job>.log` (đã có trong `.gitignore` qua `*.log`), màn hình chỉ hiện dòng job tự in; job lỗi thì in thêm 25 dòng lỗi cuối |
+
+---
+
+## 9. Việc tiếp theo
+
+1. dbt: khai báo 22 bảng Silver làm `source` (`models/staging/_sources.yml`), viết test: khoá không trùng, `revenue_amount` khớp `nhanh_total_amount`, combo tách đủ, mã trạng thái / kiểu phiếu nằm trong seed, tổng quảng cáo = tổng ngày, tồn = Σ phiếu.
+2. Seed: `seed_nhanh_order_status` (mã × cờ + ngưỡng kẹt), `seed_nhanh_bill_mode` (kiểu phiếu → nhóm), `seed_nhanh_sale_channel`, `seed_cost_assumptions` (phí TikTok 24% + 2.550đ/đơn + 7,5% affiliate, giá vốn 25%, quảng cáo TikTok 17%, chi phí khác 5% — ghi rõ là giả định), `seed_dq_product_exceptions`.
+3. `int_*`: `int_order_platform_fee`, `int_product_activity` (ngưỡng hàng chết 45 ngày), `int_bill_mode_usage`.
+4. Gold: tính lại walkthrough 20 đơn theo dữ liệu v2 và quy ước mới (doanh thu quà = 0, phí TikTok giả định, hai loại doanh thu).
