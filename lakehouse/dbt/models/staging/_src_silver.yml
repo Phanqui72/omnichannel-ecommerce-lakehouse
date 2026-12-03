@@ -1,0 +1,387 @@
+# _src_silver.yml — Khai báo 22 bảng Silver (Spark ghi) làm "source" cho dbt, kèm test chất lượng ở mức cột/bảng.
+#
+# Silver do Spark tạo (jobs/silver_*.py), dbt KHÔNG ghi đè các bảng này; dbt chỉ đọc qua source('silver', '<bảng>')
+# để dựng int_* và Gold. Test ở đây là "cửa kiểm tra ②": Silver sai thì dừng trước khi tính Gold.
+#
+# Chạy:  docker compose run --rm dbt test --select source:silver
+# Giải thích từng test: docs/DBT_KIEM_TRA_SILVER.md
+#
+# Quy ước:
+#   - severity mặc định = error (dbt_project.yml). Test nào là "tình trạng nghiệp vụ cần theo dõi" chứ không phải lỗi
+#     dữ liệu thì đặt severity: warn (vd SKU chưa có lead time, tồn âm).
+#   - relationships bỏ qua giá trị NULL ở cột con (NULL nghĩa là "không có", vd đơn không gắn phiếu).
+#   - accepted_values với số nguyên cần quote: false.
+#   - Mã trạng thái / kiểu phiếu tạm kiểm bằng danh sách cố định; sau khi có seed sẽ đổi sang relationships tới seed.
+
+version: 2
+
+sources:
+  - name: silver
+    description: "Tầng Silver: dữ liệu đã làm sạch, đúng kiểu, bỏ trùng, gắn cờ. Spark ghi, định dạng Iceberg."
+    database: lakehouse
+    schema: silver
+    loaded_at_field: _silver_loaded_at
+    freshness:                       # pipeline Silver phải chạy ít nhất 2 ngày/lần (chỉ cảnh báo)
+      warn_after: {count: 2, period: day}
+
+    tables:
+      # =====================================================================================  ĐƠN HÀNG (silver_orders.py)
+      - name: stg_nhanh__orders
+        description: "1 dòng / đơn Nhanh, bản mới nhất. Đã bỏ PII (tên, SĐT, địa chỉ) → customer_key."
+        data_tests:
+          - expression_is_true:
+              name: orders__shop_only_null_for_admin
+              expression: "shop_id is not null or sale_channel_id = 1"   # chỉ đơn Admin (kênh 1) được phép không có shop
+          - expression_is_true:
+              name: orders__negative_received_flag
+              expression: "is_negative_received = (seller_received_amount < 0)"
+          - expression_is_true:
+              name: orders__deleted_flag
+              expression: "is_deleted = (deleted_at is not null)"
+          - expression_is_true:
+              name: orders__partial_return_needs_return_bill
+              expression: "not has_partial_return or has_return_bill"
+          - expression_is_true:
+              name: orders__wholesale_from_ops_depot
+              expression: "not is_wholesale or depot_id = 300001"
+        columns:
+          - name: order_id
+            data_tests: [not_null, unique]
+          - name: sale_channel_id
+            description: "1 Admin, 42 Shopee, 48 TikTok Shop"
+            data_tests:
+              - not_null
+              - accepted_values: {values: [1, 42, 48], quote: false}
+          - name: status_code
+            data_tests:
+              - not_null
+              - accepted_values:
+                  values: [42, 43, 54, 55, 56, 57, 58, 59, 60, 61, 63, 64, 68, 71, 72, 73, 74]
+                  quote: false
+          - name: shop_id
+            data_tests:
+              - relationships: {to: "source('silver', 'stg_manual__shop')", field: shop_id}
+          - name: depot_id
+            data_tests:
+              - not_null
+              - relationships: {to: "source('silver', 'stg_nhanh__depots')", field: depot_id}
+          - name: created_at
+            data_tests: [not_null]
+          - name: created_date
+            data_tests: [not_null]
+          - name: customer_key
+            data_tests: [not_null]
+          - name: seller_received_amount
+            data_tests: [not_null]
+
+      - name: stg_nhanh__order_lines
+        description: "1 dòng / dòng sản phẩm của đơn. revenue_amount = giá × SL − chiết khấu (chiết khấu Nhanh tính trên 1 đơn vị)."
+        data_tests:
+          - expression_is_true:
+              name: order_lines__amounts_consistent
+              expression: "gross_amount = unit_price * quantity and revenue_amount = gross_amount - discount_amount"
+          - expression_is_true:
+              name: order_lines__revenue_matches_nhanh
+              expression: "abs(revenue_amount - nhanh_total_amount) <= 1"
+          - expression_is_true:
+              name: order_lines__positive_qty_revenue
+              expression: "quantity > 0 and revenue_amount >= 0"
+        columns:
+          - name: order_line_id
+            data_tests: [not_null, unique]
+          - name: order_id
+            data_tests:
+              - not_null
+              - relationships: {to: "source('silver', 'stg_nhanh__orders')", field: order_id}
+          - name: product_id
+            data_tests:
+              - not_null
+              - relationships: {to: "source('silver', 'stg_nhanh__products_history')", field: product_id}
+          - name: is_combo
+            data_tests: [not_null]
+          - name: is_gift
+            data_tests: [not_null]
+
+      - name: stg_nhanh__order_line_combo_items
+        description: "Dòng combo tách ra SKU con theo thành phần combo LÚC BÁN."
+        data_tests:
+          - unique_combination_of_columns:
+              combination: [order_line_id, component_product_id]
+          - expression_is_true:
+              name: order_combo_items__positive_qty
+              expression: "qty_per_combo > 0 and component_quantity > 0"
+        columns:
+          - name: order_line_id
+            data_tests:
+              - not_null
+              - relationships: {to: "source('silver', 'stg_nhanh__order_lines')", field: order_line_id}
+          - name: component_product_id
+            data_tests:
+              - not_null
+              - relationships: {to: "source('silver', 'stg_nhanh__products_history')", field: product_id}
+
+      # =====================================================================================  TỒN KHO (silver_inventory.py)
+      - name: stg_nhanh__inventory
+        description: "Tồn kho SKU × kho × ngày. available_qty ('Có thể bán') là cột chính."
+        data_tests:
+          - unique_combination_of_columns:
+              combination: [snapshot_date, product_id, depot_id]
+          - expression_is_true:
+              name: inventory__reserved_not_negative
+              expression: "reserved_qty >= 0"
+        columns:
+          - name: snapshot_date
+            data_tests: [not_null]
+          - name: product_id
+            data_tests: [not_null]
+          - name: depot_id
+            data_tests:
+              - not_null
+              - relationships: {to: "source('silver', 'stg_nhanh__depots')", field: depot_id}
+
+      - name: stg_nhanh__inventory_bills
+        description: "1 dòng / dòng phiếu kho. signed_quantity: + nhập, − xuất. is_deleted từ nhật ký xoá."
+        data_tests:
+          - expression_is_true:
+              name: inventory_bills__signed_quantity
+              expression: "quantity > 0 and signed_quantity = case when bill_type = 1 then quantity else -quantity end"
+          - expression_is_true:
+              name: inventory_bills__deleted_flag
+              expression: "is_deleted = (deleted_at is not null)"
+        columns:
+          - name: bill_line_id
+            data_tests: [not_null, unique]
+          - name: bill_date
+            data_tests: [not_null]
+          - name: bill_type
+            data_tests:
+              - not_null
+              - accepted_values: {values: [1, 2], quote: false}
+          - name: bill_mode
+            data_tests: [not_null]
+          - name: depot_id
+            data_tests:
+              - not_null
+              - relationships: {to: "source('silver', 'stg_nhanh__depots')", field: depot_id}
+          - name: order_id
+            data_tests:
+              - relationships: {to: "source('silver', 'stg_nhanh__orders')", field: order_id}
+          - name: product_id
+            data_tests:
+              - not_null
+              - relationships: {to: "source('silver', 'stg_nhanh__products_history')", field: product_id}
+
+      # =====================================================================================  DANH MỤC (silver_catalog.py)
+      - name: stg_nhanh__products
+        description: "Sản phẩm, bản chụp mới nhất. is_internal = không có mã SKU (Giao bù, test...)."
+        columns:
+          - name: product_id
+            data_tests: [not_null, unique]
+          - name: sku_code
+            data_tests: [unique]
+          - name: category_id
+            data_tests:
+              - relationships: {to: "source('silver', 'stg_nhanh__categories')", field: category_id}
+          - name: brand_id
+            data_tests:
+              - relationships: {to: "source('silver', 'stg_nhanh__brands')", field: brand_id}
+          - name: is_combo
+            data_tests: [not_null]
+          - name: is_internal
+            data_tests: [not_null]
+
+      - name: stg_nhanh__products_history
+        description: "Mọi lần chụp danh sách sản phẩm (nền cho SCD2 ở Gold)."
+        data_tests:
+          - unique_combination_of_columns:
+              combination: [snapshot_date, product_id]
+        columns:
+          - name: snapshot_date
+            data_tests: [not_null]
+          - name: product_id
+            data_tests: [not_null]
+
+      - name: stg_nhanh__combo_items
+        description: "Thành phần combo HIỆN TẠI. child_price = giá lẻ của SKU con."
+        data_tests:
+          - unique_combination_of_columns:
+              combination: [combo_product_id, component_product_id]
+        columns:
+          - name: combo_product_id
+            data_tests:
+              - not_null
+              - relationships: {to: "source('silver', 'stg_nhanh__products')", field: product_id}
+          - name: component_product_id
+            data_tests:
+              - not_null
+              - relationships: {to: "source('silver', 'stg_nhanh__products')", field: product_id}
+          - name: qty_per_combo
+            data_tests: [not_null]
+
+      - name: stg_nhanh__combo_items_history
+        description: "Thành phần combo theo từng lần chụp."
+        data_tests:
+          - unique_combination_of_columns:
+              combination: [snapshot_date, combo_product_id, component_product_id]
+
+      - name: stg_nhanh__depots
+        description: "Kho đang dùng, gắn depot_group."
+        columns:
+          - name: depot_id
+            data_tests: [not_null, unique]
+          - name: depot_group
+            data_tests:
+              - not_null
+              - accepted_values:
+                  values: [ban_le_hcm, ban_le_hn, si_van_hanh, san_fbs, nguyen_lieu]
+
+      - name: stg_nhanh__brands
+        columns:
+          - name: brand_id
+            data_tests: [not_null, unique]
+
+      - name: stg_nhanh__categories
+        columns:
+          - name: category_id
+            data_tests: [not_null, unique]
+
+      # =====================================================================================  FILE NHẬP TAY (silver_catalog.py)
+      - name: stg_manual__category
+        description: "Danh mục quản trị nội bộ (file nhập tay)."
+        columns:
+          - name: category_name
+            data_tests: [not_null, unique]
+
+      - name: stg_manual__product_category
+        description: "SP → danh mục quản trị. product_id đã tra theo sku_code. 4 SP nội bộ không có mã SKU nên khoá là product_id."
+        columns:
+          - name: sku_code
+            data_tests: [unique]
+          - name: product_id
+            data_tests:
+              - not_null
+              - unique
+              - relationships: {to: "source('silver', 'stg_nhanh__products')", field: product_id}
+          - name: category_name
+            data_tests:
+              - not_null
+              - relationships: {to: "source('silver', 'stg_manual__category')", field: category_name}
+
+      - name: stg_manual__shop
+        description: "Danh sách shop trên các sàn (file nhập tay)."
+        columns:
+          - name: shop_code
+            data_tests: [not_null, unique]
+          - name: shop_id
+            data_tests: [unique]
+          - name: default_depot_id
+            data_tests:
+              - relationships: {to: "source('silver', 'stg_nhanh__depots')", field: depot_id}
+
+      - name: stg_manual__gift_list
+        description: "SKU quà tặng (doanh thu ở Gold = 0)."
+        data_tests:
+          - expression_is_true:
+              name: gift_list__valid_period
+              expression: "end_date is null or end_date >= start_date"
+        columns:
+          - name: product_id
+            data_tests:
+              - not_null
+              - unique
+
+      - name: stg_manual__lead_time
+        description: "Thời gian chờ hàng (ngày) theo SKU. Trống → Gold dùng mặc định 14 ngày."
+        columns:
+          - name: sku_code
+            data_tests: [not_null, unique]
+          - name: lead_time_days
+            data_tests:
+              - not_null:
+                  name: lead_time__missing_days          # tình trạng cần người nhập bổ sung → cảnh báo
+                  config: {severity: warn}
+
+      - name: stg_manual__purchase_orders
+        description: "Đơn mua hàng đang về / đã về (file nhập tay)."
+        data_tests:
+          - unique_combination_of_columns:
+              combination: [po_id, sku_code]
+          - expression_is_true:
+              name: purchase_orders__dates_in_order
+              expression: "(expected_date is null or expected_date >= order_date) and (received_date is null or received_date >= order_date)"
+        columns:
+          - name: status
+            data_tests:
+              - accepted_values: {values: ["Đã về", "Đang về"]}
+          - name: product_id
+            data_tests: [not_null]
+
+      - name: stg_manual__shopee_listing_map
+        description: "Listing/phân loại Shopee → SKU Nhanh."
+        data_tests:
+          - unique_combination_of_columns:
+              combination: [shop_id, item_id, model_id]
+        columns:
+          - name: product_id
+            data_tests:
+              - not_null
+              - relationships: {to: "source('silver', 'stg_nhanh__products_history')", field: product_id}
+
+      # =====================================================================================  SHOPEE (silver_shopee.py)
+      - name: stg_shopee__product_performance
+        description: "Hiệu quả listing theo ngày. Chỉ giữ số đếm và tiền (tỉ lệ tính lại ở mart)."
+        data_tests:
+          - unique_combination_of_columns:
+              combination: [shop_id, item_id, perf_date]
+          - expression_is_true:
+              name: product_performance__funnel
+              expression: "placed_units >= 0 and placed_sales >= 0 and paid_units <= placed_units"
+        columns:
+          - name: shop_id
+            data_tests:
+              - not_null
+              - relationships: {to: "source('silver', 'stg_manual__shop')", field: shop_id}
+          - name: perf_date
+            data_tests: [not_null]
+
+      - name: stg_shopee__product_performance_models
+        data_tests:
+          - unique_combination_of_columns:
+              combination: [shop_id, item_id, model_id, perf_date]
+
+      - name: stg_shopee__ads_campaign_daily
+        description: "Quảng cáo theo chiến dịch × ngày. Tiền đã ÷ 100.000."
+        data_tests:
+          - unique_combination_of_columns:
+              combination: [campaign_id, ads_date]
+          - expression_is_true:
+              name: ads_campaign__clicks_le_impressions
+              expression: "clicks <= impressions and expense >= 0"
+        columns:
+          - name: shop_id
+            data_tests:
+              - not_null
+              - relationships: {to: "source('silver', 'stg_manual__shop')", field: shop_id}
+          - name: ads_date
+            data_tests: [not_null]
+          - name: ad_type
+            data_tests:
+              - accepted_values: {values: [product_ads, shop_ads, live_ads]}
+
+      - name: stg_shopee__ads_daily_summary
+        description: "Tổng quảng cáo theo shop × ngày (dùng để kiểm tổng)."
+        data_tests:
+          - unique_combination_of_columns:
+              combination: [shop_id, ads_date]
+
+      - name: stg_shopee__reviews
+        description: "Đánh giá Shopee, bản sửa mới nhất. Đã bỏ PII."
+        columns:
+          - name: comment_id
+            data_tests: [not_null, unique]
+          - name: rating_star
+            data_tests:
+              - not_null
+              - accepted_values: {values: [1, 2, 3, 4, 5], quote: false}
+          - name: review_date
+            data_tests: [not_null]
