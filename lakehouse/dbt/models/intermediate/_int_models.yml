@@ -1,0 +1,83 @@
+# _int_models.yml — mô tả và test cho các model trung gian (int_*).
+# int_* = logic nghiệp vụ dùng chung (quà tặng = 0, phí sàn, tách combo, hàng chết...). Gold chỉ GROUP BY từ đây.
+# Giải thích chi tiết: docs/DBT_INTERMEDIATE.md
+
+version: 2
+
+models:
+  - name: int_order_lines_enriched
+    description: "1 dòng / dòng đơn hàng, đã gắn trạng thái, kênh, shop, danh mục; doanh thu quà tặng = 0; 2 cờ doanh thu."
+    columns:
+      - name: order_line_id
+        data_tests: [not_null, unique]
+      - name: channel_code
+        data_tests: [not_null]
+      - name: status_group
+        data_tests: [not_null]
+      - name: revenue_amount
+        data_tests: [not_null]
+      - name: cost_amount
+        data_tests: [not_null]
+    data_tests:
+      - expression_is_true:
+          name: int_lines__gift_revenue_zero
+          expression: "not is_gift or revenue_amount = 0"
+      - expression_is_true:
+          name: int_lines__net_subset_of_placed
+          expression: "not in_net_revenue or in_placed_revenue"
+      - expression_is_true:
+          name: int_lines__deleted_no_revenue
+          expression: "not is_deleted or (not in_placed_revenue and not in_net_revenue)"
+
+  - name: int_order_platform_fee
+    description: "1 dòng / đơn Shopee, TikTok: doanh thu đơn, phí sàn (Shopee từ Nhanh, TikTok giả định), affiliate."
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null
+          - unique
+          - relationships: {to: "source('silver', 'stg_nhanh__orders')", field: order_id}
+      - name: platform_fee_source
+        data_tests:
+          - accepted_values: {values: [nhanh_cod_fee, assumption]}
+    data_tests:
+      - expression_is_true:
+          name: int_fee__non_negative
+          expression: "platform_fee_amount >= 0 and affiliate_fee_amount >= 0"
+      - expression_is_true:
+          name: int_fee__zero_when_not_placed
+          expression: "in_placed_revenue or (platform_fee_amount = 0 and affiliate_fee_amount = 0)"
+
+  - name: int_order_line_sku_split
+    description: "1 dòng / dòng đơn × SKU thực xuất; combo tách theo thành phần lúc bán, doanh thu chia theo giá lẻ SKU con."
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [order_line_id, product_id]
+      - expression_is_true:
+          name: int_split__share_range
+          expression: "revenue_share > 0 and revenue_share <= 1"
+    columns:
+      - name: product_id
+        data_tests:
+          - not_null
+          - relationships: {to: "source('silver', 'stg_nhanh__products_history')", field: product_id}
+
+  - name: int_product_activity
+    description: "1 dòng / SKU thường: ngày bán gần nhất, tốc độ bán, tồn bán được, trạng thái hoạt động (hàng chết sau var dead_stock_days ngày)."
+    columns:
+      - name: product_id
+        data_tests: [not_null, unique]
+      - name: activity_status
+        data_tests:
+          - not_null
+          - accepted_values: {values: [ngung_con_ton, ngung_kinh_doanh, qua_tang, het_hang, moi, hang_chet, dang_ban]}
+
+  - name: int_inventory_movements
+    description: "1 dòng / dòng phiếu kho chưa xoá, gắn nhóm kiểu phiếu (seed) và nhóm kho."
+    columns:
+      - name: bill_line_id
+        data_tests: [not_null, unique]
+      - name: bill_mode_group
+        data_tests: [not_null]
+      - name: depot_group
+        data_tests: [not_null]

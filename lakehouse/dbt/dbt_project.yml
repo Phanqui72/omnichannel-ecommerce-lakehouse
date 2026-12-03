@@ -10,9 +10,14 @@ macro-paths: ["macros"]
 target-path: "target"
 clean-targets: ["target", "dbt_packages", "logs"]
 
+vars:
+  dead_stock_days: 45          # còn tồn mà không bán được quá N ngày → hàng chết (int_product_activity)
+
 models:
   tlcn_lakehouse:
     +materialized: table
+    intermediate:              # models/intermediate/ → lakehouse.dbt_dev_intermediate.int_*
+      +schema: intermediate
 
 # Seed (bảng tra cứu CSV trong dbt/seeds/) → lakehouse.dbt_dev_seeds.<tên seed>
 seeds:
