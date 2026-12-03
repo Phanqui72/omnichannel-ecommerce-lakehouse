@@ -97,5 +97,5 @@ docker compose run --rm dbt test --select <tên_test> --store-failures
 
 - **Vì sao kiểm ở dbt dù Spark đã có bước kiểm?** Spark kiểm ngay lúc ghi (chặn dữ liệu hỏng). dbt kiểm lại **trước khi dựng Gold**, cùng chỗ với model, có lịch sử kết quả, và người viết SQL Gold đọc được ngay quy tắc dữ liệu đầu vào trong `_src_silver.yml`.
 - **Không cài `dbt_utils`**: container dbt cần mạng để `dbt deps`; 2 test cần dùng tự viết trong `macros/tests/` (cùng tên, cùng tham số), khi nào cài package thì đổi sang `dbt_utils.` là xong.
-- **Mã trạng thái đơn, kiểu phiếu** đang kiểm bằng danh sách cố định. Bước tiếp theo tạo seed (`seed_nhanh_order_status`, `seed_nhanh_bill_mode`), khi đó đổi sang `relationships` tới seed để danh sách mã chỉ nằm một chỗ.
+- **Mã trạng thái đơn, kênh bán, kiểu phiếu** (cập nhật sau bước seed): kiểm bằng `relationships` tới seed và test `assert_bill_mode_in_seed.sql`, danh sách mã chỉ nằm trong `dbt/seeds/`. Từ đây Silver có **132 test**; cách chạy cùng seed xem `docs/DBT_SEEDS.md`.
 - **`product_category` khoá theo `product_id`**: có 4 SP nội bộ (Giao bù, test...) không có mã SKU nhưng vẫn được gán danh mục, nên `sku_code` chỉ kiểm `unique` (bỏ qua NULL), không kiểm `not_null`.

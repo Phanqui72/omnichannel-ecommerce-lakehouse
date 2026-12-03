@@ -1,0 +1,8 @@
+bill_type,bill_mode,bill_mode_group,bill_mode_name,is_sale_movement,is_transfer
+2,1,xuat_ban,Xuất bán đơn TikTok / Admin,true,false
+2,19,xuat_ban,Xuất bán đơn Shopee,true,false
+1,1,nhap_hoan,Nhập hàng hoàn (có order_id; mô tả 'Nhập hàng hoàn một phần' = đơn vẫn Thành công),true,false
+2,3,chuyen_kho_xuat,Xuất chuyển kho (từ Kho Hàng Thô),false,true
+1,3,chuyen_kho_nhap,Nhập chuyển kho (về kho bán),false,true
+1,10,nhap_hang_dieu_chinh,Nhập hàng từ xưởng / NCC hoặc điều chỉnh kiểm kho thừa (gồm 'Tồn đầu kỳ'),false,false
+2,10,xuat_huy_dieu_chinh,Xuất hủy / xuất mẫu / điều chỉnh kiểm kho thiếu,false,false

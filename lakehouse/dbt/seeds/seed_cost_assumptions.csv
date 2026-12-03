@@ -1,0 +1,6 @@
+assumption_id,channel_code,cost_type,rate_pct,amount_per_order,base,valid_from,valid_to,note
+tiktok_platform_fee,tiktok,platform_fee,24.00,2550,revenue,2024-01-01,,GIẢ ĐỊNH: phí sàn TikTok = 24% doanh thu + 2.550đ mỗi đơn (Nhanh không trả phí TikTok chính xác)
+tiktok_affiliate_fee,tiktok,affiliate_fee,7.50,0,revenue,2024-01-01,,GIẢ ĐỊNH: hoa hồng affiliate TikTok 7.5% doanh thu
+tiktok_ads,tiktok,ads,17.00,0,revenue,2024-01-01,,GIẢ ĐỊNH: chi phí quảng cáo TikTok 17% doanh thu (chưa có dữ liệu quảng cáo TikTok)
+all_cogs,all,cogs,25.00,0,revenue,2024-01-01,,GIẢ ĐỊNH: giá vốn 25% doanh thu khi dòng đơn không có giá vốn (avg_cost trống hoặc 0)
+all_other_cost,all,other_cost,5.00,0,revenue,2024-01-01,,GIẢ ĐỊNH: chi phí khác (đóng gói / vận hành) 5% doanh thu

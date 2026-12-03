@@ -1,0 +1,16 @@
+status_code,status_name,status_group,is_open,is_success,is_cancelled,is_returned,in_placed_revenue,in_net_revenue,stuck_after_days
+54,Mới,dang_xu_ly,true,false,false,false,true,false,2
+56,Đã xác nhận,dang_xu_ly,true,false,false,false,true,false,2
+57,Chờ khách xác nhận,dang_xu_ly,true,false,false,false,true,false,2
+42,Đang đóng gói,dang_xu_ly,true,false,false,false,true,false,3
+43,Đã đóng gói,dang_xu_ly,true,false,false,false,true,false,3
+59,Đang chuyển,dang_giao,true,false,false,false,true,false,7
+60,Thành công,thanh_cong,false,true,false,false,true,true,
+61,Giao thất bại,hoan,true,false,false,true,false,false,7
+71,Đang chuyển hoàn,hoan,true,false,false,true,false,false,14
+72,Đã chuyển hoàn,hoan,false,false,false,true,false,false,
+74,Xác nhận hoàn (đã nhận lại hàng),hoan,false,false,false,true,false,false,
+63,Khách hủy,huy,false,false,true,false,false,false,
+64,Hệ thống hủy,huy,false,false,true,false,false,false,
+58,Hãng vận chuyển hủy,huy,false,false,true,false,false,false,
+68,Hết hàng,huy,false,false,true,false,false,false,

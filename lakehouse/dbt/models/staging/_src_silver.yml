@@ -11,7 +11,8 @@
 #     dữ liệu thì đặt severity: warn (vd SKU chưa có lead time, tồn âm).
 #   - relationships bỏ qua giá trị NULL ở cột con (NULL nghĩa là "không có", vd đơn không gắn phiếu).
 #   - accepted_values với số nguyên cần quote: false.
-#   - Mã trạng thái / kiểu phiếu tạm kiểm bằng danh sách cố định; sau khi có seed sẽ đổi sang relationships tới seed.
+#   - Mã trạng thái, kênh bán, kiểu phiếu: kiểm bằng relationships tới seed (dbt/seeds/), danh sách mã chỉ nằm ở seed.
+#     Vì vậy phải `dbt seed` trước khi test (hoặc dùng `dbt build`, dbt tự xếp thứ tự).
 
 version: 2
 
@@ -48,16 +49,15 @@ sources:
           - name: order_id
             data_tests: [not_null, unique]
           - name: sale_channel_id
-            description: "1 Admin, 42 Shopee, 48 TikTok Shop"
+            description: "Mã kênh bán Nhanh (1 Admin, 42 Shopee, 48 TikTok Shop) → seed_nhanh_sale_channel"
             data_tests:
               - not_null
-              - accepted_values: {values: [1, 42, 48], quote: false}
+              - relationships: {to: "ref('seed_nhanh_sale_channel')", field: sale_channel_id}
           - name: status_code
+            description: "Mã trạng thái đơn Nhanh → seed_nhanh_order_status"
             data_tests:
               - not_null
-              - accepted_values:
-                  values: [42, 43, 54, 55, 56, 57, 58, 59, 60, 61, 63, 64, 68, 71, 72, 73, 74]
-                  quote: false
+              - relationships: {to: "ref('seed_nhanh_order_status')", field: status_code}
           - name: shop_id
             data_tests:
               - relationships: {to: "source('silver', 'stg_manual__shop')", field: shop_id}
@@ -274,6 +274,10 @@ sources:
             data_tests: [not_null, unique]
           - name: shop_id
             data_tests: [unique]
+          - name: sale_channel_id
+            data_tests:
+              - not_null
+              - relationships: {to: "ref('seed_nhanh_sale_channel')", field: sale_channel_id}
           - name: default_depot_id
             data_tests:
               - relationships: {to: "source('silver', 'stg_nhanh__depots')", field: depot_id}

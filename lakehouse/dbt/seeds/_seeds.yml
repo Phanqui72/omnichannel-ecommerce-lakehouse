@@ -1,0 +1,90 @@
+# _seeds.yml — Bảng tra cứu nhỏ dạng CSV, nằm trong repo, nạp lên Trino bằng `dbt seed`.
+# Giải thích: docs/DBT_SEEDS.md
+#
+# Vì sao dùng seed: mã trạng thái / kiểu phiếu / kênh bán và các chi phí giả định là "quy ước nghiệp vụ",
+# đổi rất ít, cần review khi đổi (qua git), và nhiều model Gold cùng dùng → để ở MỘT chỗ thay vì viết CASE WHEN rải rác.
+
+version: 2
+
+seeds:
+  - name: seed_nhanh_order_status
+    description: >
+      Mã trạng thái đơn Nhanh → nhóm và các cờ dùng ở Gold.
+      in_placed_revenue: tính vào doanh thu đặt hàng (mọi đơn trừ hủy và hoàn).
+      in_net_revenue: tính vào doanh thu chốt (chỉ Thành công).
+      stuck_after_days: đơn chưa kết thúc ở trạng thái này quá N ngày → coi là "kẹt" (GIẢ ĐỊNH, chỉnh theo vận hành).
+    config:
+      column_types:
+        status_code: integer
+        stuck_after_days: integer
+    columns:
+      - name: status_code
+        data_tests: [not_null, unique]
+      - name: status_group
+        data_tests:
+          - not_null
+          - accepted_values: {values: [dang_xu_ly, dang_giao, thanh_cong, hoan, huy]}
+    data_tests:
+      - expression_is_true:
+          name: seed_order_status__one_outcome
+          # mỗi trạng thái thuộc đúng 1 trong 4 loại: đang mở (chưa hoàn) / thành công / hủy / hoàn
+          expression: "(case when is_success then 1 else 0 end) + (case when is_cancelled then 1 else 0 end) + (case when is_returned then 1 else 0 end) + (case when is_open and not is_returned then 1 else 0 end) = 1"
+      - expression_is_true:
+          name: seed_order_status__stuck_only_for_open
+          expression: "(stuck_after_days is null) = (not is_open)"
+
+  - name: seed_nhanh_bill_mode
+    description: "Loại phiếu (1 nhập / 2 xuất) × kiểu phiếu Nhanh → nhóm kiểu phiếu."
+    config:
+      column_types:
+        bill_type: integer
+        bill_mode: integer
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [bill_type, bill_mode]
+    columns:
+      - name: bill_mode_group
+        data_tests: [not_null]
+
+  - name: seed_nhanh_sale_channel
+    description: >
+      Mã kênh bán Nhanh → tên kênh. platform_fee_source: nhanh_cod_fee = phí sàn lấy từ Nhanh (đúng cho Shopee),
+      assumption = dùng seed_cost_assumptions, none = không có phí sàn.
+    config:
+      column_types:
+        sale_channel_id: integer
+    columns:
+      - name: sale_channel_id
+        data_tests: [not_null, unique]
+      - name: channel_code
+        data_tests: [not_null, unique]
+      - name: platform_fee_source
+        data_tests:
+          - accepted_values: {values: [none, nhanh_cod_fee, assumption]}
+
+  - name: seed_cost_assumptions
+    description: >
+      Chi phí GIẢ ĐỊNH (không có dữ liệu thật) có ngày hiệu lực. rate_pct tính trên doanh thu (base = revenue),
+      amount_per_order cộng thêm mỗi đơn. Đổi giả định → thêm dòng mới với valid_from mới, đóng valid_to dòng cũ,
+      để báo cáo tháng cũ không bị tính lại.
+    config:
+      column_types:
+        rate_pct: decimal(9,4)
+        amount_per_order: decimal(18,2)
+        valid_from: date
+        valid_to: date
+    columns:
+      - name: assumption_id
+        data_tests: [not_null]
+      - name: cost_type
+        data_tests:
+          - accepted_values: {values: [platform_fee, affiliate_fee, ads, cogs, other_cost]}
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [assumption_id, valid_from]
+      - expression_is_true:
+          name: seed_cost__valid_period
+          expression: "valid_to is null or valid_to > valid_from"
+      - expression_is_true:
+          name: seed_cost__rate_range
+          expression: "rate_pct between 0 and 100 and amount_per_order >= 0"

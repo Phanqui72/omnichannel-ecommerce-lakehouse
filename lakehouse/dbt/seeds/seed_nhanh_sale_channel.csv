@@ -1,0 +1,9 @@
+sale_channel_id,channel_code,channel_name,is_marketplace,platform_fee_source
+1,admin,Admin (B2B / bán sỉ / giao bù / Zalo-FB),false,none
+2,website,Website,false,none
+20,facebook,Facebook,false,none
+41,lazada,Lazada,true,assumption
+42,shopee,Shopee,true,nhanh_cod_fee
+43,sendo,Sendo,true,assumption
+45,tiki,Tiki,true,assumption
+48,tiktok,TikTok Shop,true,assumption
