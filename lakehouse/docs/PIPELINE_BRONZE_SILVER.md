@@ -358,4 +358,5 @@ GROUP BY 1;
 1. ~~dbt: khai báo Silver làm `source` và viết test~~ — **đã xong**, 24 bảng / 129 test, xem `docs/DBT_KIEM_TRA_SILVER.md`.
 2. ~~Seed~~ — **đã xong**, xem `docs/DBT_SEEDS.md`. `seed_nhanh_order_status` (mã × cờ + ngưỡng kẹt), `seed_nhanh_bill_mode` (kiểu phiếu → nhóm), `seed_nhanh_sale_channel`, `seed_cost_assumptions` (phí TikTok 24% + 2.550đ/đơn + 7,5% affiliate, giá vốn 25%, quảng cáo TikTok 17%, chi phí khác 5% — ghi rõ là giả định), `seed_dq_product_exceptions`.
 3. ~~`int_*`~~ — **đã xong**, 5 model, xem `docs/DBT_INTERMEDIATE.md`.
-4. Gold: tính lại walkthrough 20 đơn theo dữ liệu v2 và quy ước mới (doanh thu quà = 0, phí TikTok giả định, hai loại doanh thu).
+4. ~~Gold~~ — **đã xong**: 5 dim, 3 fact, 5 mart, 42 test, xem `docs/DBT_GOLD.md`.
+5. Tiếp theo: DAG Airflow nối toàn bộ pipeline; dashboard trên các mart Gold.

@@ -1,0 +1,132 @@
+# _gold_models.yml — mô tả và test cho tầng Gold (dim / fact / mart).
+# Gold = bảng phục vụ báo cáo. Không thêm logic nghiệp vụ mới: mọi quy tắc nằm ở int_* và seed.
+# Giải thích chi tiết: docs/DBT_GOLD.md
+
+version: 2
+
+models:
+  # ===================================================================== DIM
+  - name: dim_date
+    description: "1 dòng / ngày 2024–2026; tháng chốt sổ ngày 15 tháng sau; ngày đôi; cuối tuần."
+    columns:
+      - name: date_day
+        data_tests: [not_null, unique]
+
+  - name: dim_channel
+    description: "Kênh bán (từ seed)."
+    columns:
+      - name: channel_code
+        data_tests: [not_null, unique]
+
+  - name: dim_shop
+    description: "Shop trên các kênh (file nhập tay) + kênh + kho mặc định."
+    columns:
+      - name: shop_code
+        data_tests: [not_null, unique]
+      - name: channel_code
+        data_tests:
+          - not_null
+          - relationships: {to: "ref('dim_channel')", field: channel_code}
+
+  - name: dim_depot
+    description: "Kho + nhóm kho + cờ tồn bán được + miền."
+    columns:
+      - name: depot_id
+        data_tests: [not_null, unique]
+
+  - name: dim_product
+    description: "Sản phẩm SCD2: 1 dòng / phiên bản; [valid_from, valid_to)."
+    columns:
+      - name: product_sk
+        data_tests: [not_null, unique]
+      - name: product_id
+        data_tests: [not_null]
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [product_id, valid_from]
+      - expression_is_true:
+          name: dim_product__valid_range
+          expression: "valid_to > valid_from"
+
+  # ===================================================================== FACT
+  - name: fct_order_lines
+    description: "1 dòng / dòng đơn × SKU thực xuất (combo đã tách); khoá product_sk theo phiên bản SP lúc bán."
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [order_line_id, product_id]
+    columns:
+      - name: product_sk
+        data_tests:
+          - not_null
+          - relationships: {to: "ref('dim_product')", field: product_sk}
+      - name: shop_code
+        data_tests:
+          - not_null
+          - relationships: {to: "ref('dim_shop')", field: shop_code}
+      - name: depot_id
+        data_tests:
+          - relationships: {to: "ref('dim_depot')", field: depot_id}
+
+  - name: fct_orders
+    description: "1 dòng / đơn: doanh thu, giá vốn, phí sàn, khách mới."
+    columns:
+      - name: order_id
+        data_tests: [not_null, unique]
+      - name: shop_code
+        data_tests:
+          - not_null
+          - relationships: {to: "ref('dim_shop')", field: shop_code}
+      - name: created_date
+        data_tests:
+          - relationships: {to: "ref('dim_date')", field: date_day}
+
+  - name: fct_inventory_daily
+    description: "1 dòng / ngày × SKU × kho."
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [snapshot_date, product_id, depot_id]
+
+  # ===================================================================== MART
+  - name: mart_revenue_profit_monthly
+    description: "P1: doanh thu → lợi nhuận đóng góp theo tháng × kênh × shop (có cờ chi phí giả định)."
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [report_month, shop_code]
+      - expression_is_true:
+          name: mart_profit__waterfall
+          expression: "contribution_profit = revenue_net - cogs - platform_fee - affiliate_fee - coalesce(ads_cost, 0) - other_cost"
+      - expression_is_true:
+          name: mart_profit__net_le_placed
+          expression: "orders_net <= orders_placed"
+    columns:
+      - name: ads_cost_source
+        data_tests:
+          - accepted_values: {values: [shopee_ads_thuc_te, chua_co_du_lieu, gia_dinh, khong_co]}
+
+  - name: mart_sales_daily
+    description: "Doanh số theo ngày × kênh, đủ mọi ngày."
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [date_day, channel_code]
+
+  - name: mart_inventory_health
+    description: "P1/P2: tồn bán được, giá trị tồn, số ngày đủ bán, lead time, hàng đang về, hành động đề xuất theo SKU."
+    columns:
+      - name: product_id
+        data_tests: [not_null, unique]
+      - name: action
+        data_tests:
+          - not_null
+          - accepted_values: {values: [xa_hang, nhap_gap, can_nhap, theo_doi]}
+
+  - name: mart_shopee_ads_monthly
+    description: "Quảng cáo Shopee theo tháng × shop × loại; tỷ lệ tính từ tổng."
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [report_month, shop_code, ad_type]
+
+  - name: mart_shopee_listing_funnel_monthly
+    description: "Phễu bán hàng listing Shopee theo tháng."
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [report_month, shop_code, item_id]

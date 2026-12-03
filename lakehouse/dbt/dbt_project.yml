@@ -12,12 +12,15 @@ clean-targets: ["target", "dbt_packages", "logs"]
 
 vars:
   dead_stock_days: 45          # còn tồn mà không bán được quá N ngày → hàng chết (int_product_activity)
+  default_lead_time_days: 14   # SKU chưa có lead time trong file nhập tay (mart_inventory_health)
 
 models:
   tlcn_lakehouse:
     +materialized: table
     intermediate:              # models/intermediate/ → lakehouse.dbt_dev_intermediate.int_*
       +schema: intermediate
+    gold:                      # models/gold/ → lakehouse.dbt_dev_gold.dim_* / fct_* / mart_*
+      +schema: gold
 
 # Seed (bảng tra cứu CSV trong dbt/seeds/) → lakehouse.dbt_dev_seeds.<tên seed>
 seeds:
