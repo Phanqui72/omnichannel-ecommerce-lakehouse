@@ -102,7 +102,7 @@ Test `assert_sku_split_sums_to_line` kiểm cả 235.330 dòng đơn: doanh thu,
 
 Phát hiện: **tồn của SP đã ngừng kinh doanh chiếm 24% tồn bán được**. Riêng `CR-BLM-VWK1` (Dưỡng da) còn 1.972 sản phẩm, lần bán cuối 29/06/2024.
 
-Cột thêm: `units_sold_30d`, `units_sold_45d`, `revenue_30d`, `days_of_cover` (số ngày bán hết tồn với tốc độ 30 ngày gần nhất).
+Cột thêm: `units_sold_30d`, `units_sold_45d`, `revenue_30d`, `days_of_cover` (số ngày bán hết tồn với tốc độ 30 ngày gần nhất; 120 SKU có giá trị, trung vị 50,5 ngày, cao nhất 1.350 ngày).
 
 ## 6. `int_inventory_movements`
 
@@ -152,3 +152,4 @@ Bốn WARN là: lead time 10, tồn âm 12, đơn kẹt 5, hàng cần xả 70.
 | SP ngừng kinh doanh vẫn còn tồn bị gộp chung với SP đã ngừng và hết hàng | Tách `ngung_con_ton`: đây là nhóm hàng thật sự cần xả |
 | Nhanh ghi phí sàn cho cả đơn hủy | Phí chỉ tính cho đơn thuộc doanh thu đặt hàng |
 | Ngày "hôm nay" với dữ liệu replay | `data_as_of` = ngày có đơn mới nhất |
+| `dbt build` lỗi `DIVISION_BY_ZERO` ở `int_product_activity`, dù chạy thử trên Trino trước đó vẫn ổn | `units_sold_30d / 30.0` là bigint chia decimal(3,1) → Trino giữ 1 chữ số thập phân → 1/30 = 0,0 → `sellable_qty / 0,0`. Lúc chạy thử chỉ `count(*)` / `GROUP BY`, Trino bỏ qua cột không dùng tới nên không tính `days_of_cover` | Tính bằng `DOUBLE`. **Khi chạy thử một model phải `SELECT *` lấy đủ mọi cột**, không chỉ đếm dòng |

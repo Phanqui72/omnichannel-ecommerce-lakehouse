@@ -87,7 +87,9 @@ base as (
 select
     *,
     -- số ngày bán hết tồn với tốc độ bán 30 ngày gần nhất (NULL nếu 30 ngày không bán được cái nào)
-    case when units_sold_30d > 0 then round(sellable_qty / (units_sold_30d / 30.0), 1) end  as days_of_cover,
+    -- tính bằng DOUBLE: bigint / 30.0 (decimal) bị làm tròn về 1 chữ số thập phân → 1/30 = 0.0 → chia cho 0
+    case when units_sold_30d > 0
+         then round(cast(sellable_qty as double) / (cast(units_sold_30d as double) / 30), 1) end  as days_of_cover,
     -- Các nhánh viết LOẠI TRỪ NHAU (mỗi nhánh tự lặp lại điều kiện "không thuộc nhánh trước").
     -- Lý do: khi lọc WHERE activity_status = '...' trên truy vấn lồng (chưa materialize), Trino 460 đã trả kết quả sai
     -- với CASE kiểu "nhánh sau ngầm hiểu nhánh trước đã loại" (đếm hang_chet = 75 trong khi GROUP BY ra 0).
