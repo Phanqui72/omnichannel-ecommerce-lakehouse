@@ -116,14 +116,14 @@ Tháng × shop × loại quảng cáo. Mọi tỷ lệ tính **từ tổng**, kh
 - `roas = broad_gmv / expense`, `acos = expense / broad_gmv`
 - `ads_to_revenue_pct` = chi phí quảng cáo / doanh thu đặt hàng của shop
 
-`is_partial_month` đánh dấu tháng 05/2026, vì dữ liệu bắt đầu từ ngày 19.
+`is_partial_month` đánh dấu tháng đầu và tháng cuối của **khoảng dữ liệu quảng cáo chung**: 05/2026 (dữ liệu bắt đầu từ ngày 19) và 11/2026 (tới ngày 09). Cờ này không xét ngày bắt đầu của từng loại quảng cáo.
 
 | Tháng | Shop | Chi phí | GMV | ROAS | QC / doanh thu shop |
 |---|---|---|---|---|---|
 | 10/2026 | shopee_hcm | 31,3 tr | 134,8 tr | 4,31 | 10,9% |
 | 10/2026 | shopee_hn | 15,2 tr | 37,2 tr | 2,44 | 16,1% |
 
-Theo loại quảng cáo (các tháng đủ dữ liệu): shop_ads có ROAS 4,69, product_ads 4,15, còn **live_ads chỉ 0,65 — chi nhiều hơn doanh số mang về**.
+Theo loại quảng cáo (các tháng đủ dữ liệu 06–10/2026): shop_ads có ROAS 4,72, product_ads 4,14, còn **live_ads chỉ 0,65 — chi nhiều hơn doanh số mang về** (39,4 tr chi phí cho 25,6 tr GMV).
 
 ### 4.5 `mart_shopee_listing_funnel_monthly`
 
@@ -176,4 +176,5 @@ FROM lakehouse.dbt_dev_gold.mart_inventory_health GROUP BY 1;
 | 3 dòng mart có lợi nhuận đóng góp lệch vài xu so với phép trừ các cột hiển thị | Chi phí giả định (% doanh thu) có nhiều chữ số thập phân, mỗi cột được làm tròn riêng. Sửa: làm tròn từng khoản trước, rồi mới trừ |
 | 742 dòng bán trước lần chụp đầu tiên của SP sẽ không tìm được phiên bản SCD2 | Phiên bản đầu kéo về 1900-01-01 |
 | Quảng cáo Shopee chỉ có từ 19/05/2026 | Các tháng trước đó để `ads_cost` = NULL kèm `ads_cost_source = 'chua_co_du_lieu'`, không ghi 0, để không làm lợi nhuận trông cao giả tạo |
+| `is_partial_month` ban đầu tính theo ngày bắt đầu của **từng loại** quảng cáo, nên các tháng đủ dữ liệu cũng bị đánh dấu thiếu (chiến dịch mở giữa tháng) | Tính theo khoảng dữ liệu quảng cáo chung (min / max ngày của cả bảng). Phát hiện khi dựng dashboard |
 | Chạy thử model chỉ đếm dòng có thể bỏ sót lỗi tính toán (lỗi chia cho 0 ở bước int_*) | Chạy thử từng model Gold bằng cách ép tính **mọi cột trên mọi dòng** (`concat_ws` toàn bộ cột) trước khi đưa vào dự án |

@@ -25,3 +25,6 @@ data/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Dashboard sinh tự động (scripts/build_dashboard.py)
+dashboard/*.html

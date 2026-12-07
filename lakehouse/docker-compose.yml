@@ -21,15 +21,33 @@ x-airflow-env: &airflow-env
   AIRFLOW__METRICS__STATSD_HOST: statsd-exporter
   AIRFLOW__METRICS__STATSD_PORT: 9125
   AIRFLOW__METRICS__STATSD_PREFIX: airflow
+  # --- DAG lakehouse_pipeline (giai đoạn 6): dbt chạy ngay trong Airflow, Spark gọi qua Docker socket
+  DBT_TRINO_HOST: trino
+  DBT_TRINO_PORT: "8080"
+  DBT_PROFILES_DIR: /opt/airflow/dbt
+  SPARK_CONTAINER: spark-master
 
 x-airflow-common: &airflow-common
-  image: ${AIRFLOW_IMAGE}
+  # Image tự build: Airflow + dbt-trino (venv riêng) + docker SDK — xem docker/airflow/Dockerfile
+  build:
+    context: ./docker/airflow
+    args:
+      AIRFLOW_BASE_IMAGE: ${AIRFLOW_IMAGE}
+      DBT_CORE_VERSION: ${DBT_CORE_VERSION}
+      DBT_TRINO_VERSION: ${DBT_TRINO_VERSION}
+  image: tlcn/airflow:2.10.3-dbt
   user: "${AIRFLOW_UID}:0"
   environment: *airflow-env
   volumes:
     - ./airflow/dags:/opt/airflow/dags
     - ./airflow/logs:/opt/airflow/logs
     - ./airflow/plugins:/opt/airflow/plugins
+    - ./dbt:/opt/airflow/dbt                       # dbt project (dbt build chạy trong Airflow)
+    - ./pipelines:/opt/airflow/pipelines:ro        # replay_landing.py
+    - ./scripts:/opt/airflow/scripts:ro            # build_dashboard.py
+    - ./dashboard:/opt/airflow/dashboard           # dashboard/index.html sinh ra sau mỗi lần chạy
+    - ../dataset:/opt/airflow/dataset:ro           # thư mục dataset cạnh lakehouse (nguồn cho landing)
+    - /var/run/docker.sock:/var/run/docker.sock    # để gọi spark-submit trong container spark-master
 
 services:
   minio:

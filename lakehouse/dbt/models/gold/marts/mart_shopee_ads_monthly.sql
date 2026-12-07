@@ -5,7 +5,9 @@
     ctr = clicks / impressions,  cpc = expense / clicks,
     roas (broad) = broad_gmv / expense,  acos = expense / broad_gmv,
     ads_to_revenue_pct = chi phí quảng cáo / doanh thu đặt hàng của shop trong tháng (từ fct_orders).
-  Dữ liệu quảng cáo có từ 19/05/2026 (Shopee chỉ cho lấy lùi ~6 tháng) → tháng 05/2026 không đủ tháng.
+  is_partial_month: tháng đầu / cuối của KHOẢNG DỮ LIỆU QUẢNG CÁO CHUNG không đủ ngày
+  (dữ liệu có từ 19/05/2026 — Shopee chỉ cho lấy lùi ~6 tháng — tới ngày dữ liệu mới nhất).
+  Không xét theo ngày bắt đầu của từng loại quảng cáo: chiến dịch mới mở giữa tháng vẫn là tháng đủ dữ liệu.
 #}
 with ads as (
     select
@@ -19,10 +21,13 @@ with ads as (
         sum(a.broad_gmv)                    as broad_gmv,
         sum(a.broad_orders)                 as broad_orders,
         sum(a.direct_gmv)                   as direct_gmv,
-        sum(a.direct_orders)                as direct_orders,
-        min(a.ads_date)                     as first_ads_date
+        sum(a.direct_orders)                as direct_orders
     from {{ source('silver', 'stg_shopee__ads_campaign_daily') }} a
     group by 1, 2, 3
+),
+coverage as (
+    select min(ads_date) as ads_start, max(ads_date) as ads_end
+    from {{ source('silver', 'stg_shopee__ads_campaign_daily') }}
 ),
 shop as (
     select shop_code, shop_id, shop_name from {{ ref('dim_shop') }}
@@ -38,7 +43,9 @@ select
     s.shop_code,
     s.shop_name,
     a.ad_type,
-    a.first_ads_date > a.report_month                                               as is_partial_month,
+    (a.report_month = date_trunc('month', c.ads_start) and c.ads_start > a.report_month)
+      or (a.report_month = date_trunc('month', c.ads_end)
+          and c.ads_end < date_add('day', -1, date_add('month', 1, a.report_month)))  as is_partial_month,
     a.campaigns,
     a.impressions,
     a.clicks,
@@ -54,5 +61,6 @@ select
     cast(r.revenue_placed as decimal(18, 2))                                        as shop_revenue_placed,
     round(cast(a.expense as double) / nullif(cast(r.revenue_placed as double), 0) * 100, 2) as ads_to_revenue_pct
 from ads a
+cross join coverage c
 join shop s on s.shop_id = a.shop_id
 left join shop_revenue r on r.shop_code = s.shop_code and r.report_month = a.report_month
