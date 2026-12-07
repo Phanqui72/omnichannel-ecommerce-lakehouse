@@ -1,0 +1,36 @@
+=== Mon 12/07/2026 23:26:04.33 
+warning: in the working copy of '.gitignore', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lakehouse/conf/grafana/provisioning/dashboards/dashboards.yml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lakehouse/conf/grafana/provisioning/dashboards/json/lakehouse_pipeline.json', LF will be replaced by CRLF the next time Git touches it
+=== Kiem tra cac commit sap push 
+a4f7470b Bao cao: bang giam sat Grafana (provisioning) + cap nhat ket qua nghien cuu ML
+2c831a81 Notebook bao cao ML (TLCN_ML_BaoCao) da chay tren ket qua that + ban HTML; file boi canh viet bao cao
+e10e8f8f Giai doan 8-10b: dataset v2, dashboard 11-18, hoc may M1-M9, goi nghien cuu ML
+bdc49ec7 step-6-7: DAG Airflow lakehouse_pipeline + dashboard + so do van hanh
+!!! DUNG: commit chua file khong duoc phep, KHONG push 
+du_lieu_mau (dung de genarate ra dataset)/README.md
+du_lieu_mau (dung de genarate ra dataset)/csv/manual/category.csv
+du_lieu_mau (dung de genarate ra dataset)/csv/manual/product_category.csv
+du_lieu_mau (dung de genarate ra dataset)/csv/nhanh/brands.csv
+du_lieu_mau (dung de genarate ra dataset)/csv/nhanh/categories.csv
+du_lieu_mau (dung de genarate ra dataset)/csv/nhanh/combos.csv
+du_lieu_mau (dung de genarate ra dataset)/csv/nhanh/depots.csv
+du_lieu_mau (dung de genarate ra dataset)/csv/nhanh/inventory.csv
+du_lieu_mau (dung de genarate ra dataset)/csv/nhanh/inventory_bills.csv
+du_lieu_mau (dung de genarate ra dataset)/csv/nhanh/orders.csv
+du_lieu_mau (dung de genarate ra dataset)/csv/nhanh/products.csv
+du_lieu_mau (dung de genarate ra dataset)/csv/shopee/product_performance.csv
+du_lieu_mau (dung de genarate ra dataset)/csv/shopee/reviews.csv
+du_lieu_mau (dung de genarate ra dataset)/jsonl/manual/category.jsonl
+du_lieu_mau (dung de genarate ra dataset)/jsonl/manual/product_category.jsonl
+du_lieu_mau (dung de genarate ra dataset)/jsonl/nhanh/brands.jsonl
+du_lieu_mau (dung de genarate ra dataset)/jsonl/nhanh/categories.jsonl
+du_lieu_mau (dung de genarate ra dataset)/jsonl/nhanh/combos.jsonl
+du_lieu_mau (dung de genarate ra dataset)/jsonl/nhanh/depots.jsonl
+du_lieu_mau (dung de genarate ra dataset)/jsonl/nhanh/inventory.jsonl
+du_lieu_mau (dung de genarate ra dataset)/jsonl/nhanh/inventory_bills.jsonl
+du_lieu_mau (dung de genarate ra dataset)/jsonl/nhanh/orders.jsonl
+du_lieu_mau (dung de genarate ra dataset)/jsonl/nhanh/products.jsonl
+du_lieu_mau (dung de genarate ra dataset)/jsonl/shopee/product_performance.jsonl
+du_lieu_mau (dung de genarate ra dataset)/jsonl/shopee/reviews.jsonl
+du_lieu_mau (dung de genarate ra dataset)/tong_hop.json
