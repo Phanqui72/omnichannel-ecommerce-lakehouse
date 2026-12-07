@@ -20,3 +20,4 @@ _push_tlcn.bat
 _push_log.txt
 _push_files.txt
 _push_bad.txt
+_push_log*.txt
