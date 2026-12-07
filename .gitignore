@@ -9,3 +9,14 @@ _commit_tlcn.bat
 _commit_msg.txt
 goi_viet_bao_cao/
 goi_viet_bao_cao.zip
+
+# File tạm khi làm hình cho báo cáo (ảnh chưa che tên doanh nghiệp) — không đưa lên git
+pbipages.pdf
+snap_*.png
+hinh_chup/
+shotsprev/
+lakehouse/powerbi/_to_delete/
+_push_tlcn.bat
+_push_log.txt
+_push_files.txt
+_push_bad.txt
