@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Giai đoạn 10 — bổ sung thông tin thanh toán / tỉnh giao / nhà vận chuyển cho đơn hàng rồi tính lại Gold + đặc trưng học máy.
+#   1. Bật spark-master + spark-worker (qua docker socket), chạy silver_orders.py --full --backfill-orders
+#      (thêm cột mới vào Silver orders và điền cho MỌI đơn cũ; dòng hàng / combo giữ nguyên), rồi tắt Spark.
+#   2. dbt: seed tỉnh → miền, build fct_orders và các bảng phía sau (bỏ phần dự báo).
+#   3. ml_models (tất cả bài toán, lưu đặc trưng cho gói nghiên cứu) → xuất Parquet cho Power BI.
+# Chạy trong container airflow-scheduler:  bash  →  cd scripts  →  bash runsilverpay      Log: exports/mllogs/silverpay*.log
+LOG=/opt/airflow/exports/mllogs
+mkdir -p "$LOG"
+export GOLD_SCHEMA=${GOLD_SCHEMA:-dbt_dev_gold}
+(
+echo "== spark silver_orders --full --backfill-orders $(date)"
+python - <<'PY'
+import sys, time
+sys.path.insert(0, "/opt/airflow/dags")
+import docker
+from lakehouse_common import run_in_container
+client = docker.from_env()
+started = []
+for name in ("spark-master", "spark-worker"):
+    c = client.containers.get(name)
+    if c.status != "running":
+        c.start(); started.append(c)
+time.sleep(20 if started else 0)
+try:
+    run_in_container("spark-master", ["/opt/spark/bin/spark-submit", "/opt/spark/jobs/silver_orders.py",
+                                      "--full", "--backfill-orders"])
+finally:
+    for c in started:
+        c.stop()
+PY
+[ $? -eq 0 ] || { echo "SPARK LỖI — dừng"; exit 1; }
+cd /opt/airflow/dbt
+echo "== dbt seed + build fct_orders+ $(date)"
+export DBT_TARGET_PATH=/tmp/dbt_p DBT_LOG_PATH=/tmp/dbt_p
+/home/airflow/dbt-venv/bin/dbt seed --select seed_province_region || exit 1
+/home/airflow/dbt-venv/bin/dbt test --select source:silver.stg_nhanh__orders
+/home/airflow/dbt-venv/bin/dbt build --select seed_province_region+ fct_orders+ --exclude tag:forecast || echo "dbt có lỗi"
+echo "== ml_models $(date)"
+python /opt/airflow/scripts/ml_models.py --trino http://trino:8080 --tasks all \
+  --save-features /opt/airflow/exports/ml_features > "$LOG/ml_models.log" 2>&1 || echo "ml_models có bài toán LỖI"
+python /opt/airflow/scripts/ml_forecast.py --trino http://trino:8080 --save-inputs /opt/airflow/exports/ml_features \
+  --only-save >> "$LOG/ml_models.log" 2>&1 || echo "lưu đầu vào M6 LỖI"
+echo "== export $(date)"
+python /opt/airflow/scripts/export_powerbi.py --trino http://trino:8080 --out /opt/airflow/exports/gold > "$LOG/export.log" 2>&1
+echo "XONG $(date)"
+) 2>&1 | tee "$LOG/silverpay.log" | grep -E "^==|LỖI|XONG|ERROR|PASS=|backfill|thêm cột|Đơn ghi"

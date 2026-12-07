@@ -1,0 +1,253 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.5.0/schema.json",
+  "name": "4a1827628029515a82e3",
+  "position": {
+    "x": 16,
+    "y": 890,
+    "z": 19000,
+    "height": 395,
+    "width": 830,
+    "tabOrder": 19000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mart_product_lifecycle_monthly"
+                    }
+                  },
+                  "Property": "report_month"
+                }
+              },
+              "queryRef": "mart_product_lifecycle_monthly.report_month",
+              "nativeQueryRef": "Tháng",
+              "displayName": "Tháng"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mart_product_lifecycle_monthly"
+                    }
+                  },
+                  "Property": "Giai đoạn"
+                }
+              },
+              "queryRef": "mart_product_lifecycle_monthly.Giai đoạn",
+              "nativeQueryRef": "Giai đoạn"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mart_product_lifecycle_monthly"
+                    }
+                  },
+                  "Property": "month_on_market"
+                }
+              },
+              "queryRef": "mart_product_lifecycle_monthly.month_on_market",
+              "nativeQueryRef": "Tháng thứ",
+              "displayName": "Tháng thứ"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mart_product_lifecycle_monthly"
+                    }
+                  },
+                  "Property": "demand_units"
+                }
+              },
+              "queryRef": "mart_product_lifecycle_monthly.demand_units",
+              "nativeQueryRef": "SL nhu cầu",
+              "displayName": "SL nhu cầu"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mart_product_lifecycle_monthly"
+                    }
+                  },
+                  "Property": "demand_per_day"
+                }
+              },
+              "queryRef": "mart_product_lifecycle_monthly.demand_per_day",
+              "nativeQueryRef": "SL/ngày",
+              "displayName": "SL/ngày"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mart_product_lifecycle_monthly"
+                    }
+                  },
+                  "Property": "growth_3m_pct"
+                }
+              },
+              "queryRef": "mart_product_lifecycle_monthly.growth_3m_pct",
+              "nativeQueryRef": "Tăng trưởng 3T (%)",
+              "displayName": "Tăng trưởng 3T (%)"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mart_product_lifecycle_monthly"
+                    }
+                  },
+                  "Property": "stockout_days"
+                }
+              },
+              "queryRef": "mart_product_lifecycle_monthly.stockout_days",
+              "nativeQueryRef": "Ngày hết hàng",
+              "displayName": "Ngày hết hàng"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mart_product_lifecycle_monthly"
+                    }
+                  },
+                  "Property": "revenue_net"
+                }
+              },
+              "queryRef": "mart_product_lifecycle_monthly.revenue_net",
+              "nativeQueryRef": "DT thực nhận",
+              "displayName": "DT thực nhận"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mart_product_lifecycle_monthly"
+                    }
+                  },
+                  "Property": "reviews"
+                }
+              },
+              "queryRef": "mart_product_lifecycle_monthly.reviews",
+              "nativeQueryRef": "Đánh giá",
+              "displayName": "Đánh giá"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mart_product_lifecycle_monthly"
+                    }
+                  },
+                  "Property": "avg_star"
+                }
+              },
+              "queryRef": "mart_product_lifecycle_monthly.avg_star",
+              "nativeQueryRef": "Sao TB",
+              "displayName": "Sao TB"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mart_product_lifecycle_monthly"
+                    }
+                  },
+                  "Property": "ads_expense"
+                }
+              },
+              "queryRef": "mart_product_lifecycle_monthly.ads_expense",
+              "nativeQueryRef": "Chi phí QC",
+              "displayName": "Chi phí QC"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Vòng đời theo tháng'"
+                }
+              }
+            },
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#FFFFFF'"
+                    }
+                  }
+                }
+              }
+            },
+            "background": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#0F766E'"
+                    }
+                  }
+                }
+              }
+            },
+            "bold": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "10D"
+                }
+              }
+            },
+            "alignment": {
+              "expr": {
+                "Literal": {
+                  "Value": "'left'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

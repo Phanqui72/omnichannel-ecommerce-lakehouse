@@ -1,0 +1,2 @@
+# Script bash phải giữ xuống dòng LF, nếu Git đổi sang CRLF thì bash báo lỗi $'\r'
+*.sh text eol=lf

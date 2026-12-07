@@ -1,0 +1,123 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.5.0/schema.json",
+  "name": "26f062cbb96a5a47a230",
+  "position": {
+    "x": 436,
+    "y": 170,
+    "z": 8000,
+    "height": 300,
+    "width": 410,
+    "tabOrder": 8000
+  },
+  "visual": {
+    "visualType": "clusteredColumnChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_m1_risk_deciles"
+                    }
+                  },
+                  "Property": "risk_decile"
+                }
+              },
+              "queryRef": "ml_m1_risk_deciles.risk_decile",
+              "nativeQueryRef": "Nhóm điểm (1 = rủi ro cao nhất)",
+              "displayName": "Nhóm điểm (1 = rủi ro cao nhất)",
+              "active": true
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Đo lường"
+                    }
+                  },
+                  "Property": "Tỉ lệ huỷ/hoàn thực tế"
+                }
+              },
+              "queryRef": "Đo lường.Tỉ lệ huỷ/hoàn thực tế",
+              "nativeQueryRef": "Tỉ lệ huỷ/hoàn thực tế"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'M1 · Tỉ lệ huỷ/hoàn thật theo 10 nhóm điểm (tập kiểm tra)'"
+                }
+              }
+            },
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#FFFFFF'"
+                    }
+                  }
+                }
+              }
+            },
+            "background": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#9D174D'"
+                    }
+                  }
+                }
+              }
+            },
+            "bold": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "10D"
+                }
+              }
+            },
+            "alignment": {
+              "expr": {
+                "Literal": {
+                  "Value": "'left'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

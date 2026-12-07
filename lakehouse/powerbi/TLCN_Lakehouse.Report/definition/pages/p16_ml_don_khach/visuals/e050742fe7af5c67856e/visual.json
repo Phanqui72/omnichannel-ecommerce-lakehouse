@@ -1,0 +1,212 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.5.0/schema.json",
+  "name": "e050742fe7af5c67856e",
+  "position": {
+    "x": 436,
+    "y": 1366,
+    "z": 23000,
+    "height": 300,
+    "width": 410,
+    "tabOrder": 23000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_m3_top_customers"
+                    }
+                  },
+                  "Property": "customer_no"
+                }
+              },
+              "queryRef": "ml_m3_top_customers.customer_no",
+              "nativeQueryRef": "Mã khách (số)",
+              "displayName": "Mã khách (số)"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_m3_top_customers"
+                    }
+                  },
+                  "Property": "segment"
+                }
+              },
+              "queryRef": "ml_m3_top_customers.segment",
+              "nativeQueryRef": "Phân khúc",
+              "displayName": "Phân khúc"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_m3_top_customers"
+                    }
+                  },
+                  "Property": "first_channel"
+                }
+              },
+              "queryRef": "ml_m3_top_customers.first_channel",
+              "nativeQueryRef": "Kênh",
+              "displayName": "Kênh"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_m3_top_customers"
+                    }
+                  },
+                  "Property": "score"
+                }
+              },
+              "queryRef": "ml_m3_top_customers.score",
+              "nativeQueryRef": "Xác suất",
+              "displayName": "Xác suất"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_m3_top_customers"
+                    }
+                  },
+                  "Property": "recency"
+                }
+              },
+              "queryRef": "ml_m3_top_customers.recency",
+              "nativeQueryRef": "Ngày từ lần mua cuối",
+              "displayName": "Ngày từ lần mua cuối"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_m3_top_customers"
+                    }
+                  },
+                  "Property": "orders"
+                }
+              },
+              "queryRef": "ml_m3_top_customers.orders",
+              "nativeQueryRef": "Số đơn",
+              "displayName": "Số đơn"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "ml_m3_top_customers"
+                  }
+                },
+                "Property": "score"
+              }
+            },
+            "direction": "Descending"
+          }
+        ],
+        "isDefaultSort": true
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "total": [
+        {
+          "properties": {
+            "totals": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'M3 · Khách nên chăm sóc trước'"
+                }
+              }
+            },
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#FFFFFF'"
+                    }
+                  }
+                }
+              }
+            },
+            "background": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#9D174D'"
+                    }
+                  }
+                }
+              }
+            },
+            "bold": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "10D"
+                }
+              }
+            },
+            "alignment": {
+              "expr": {
+                "Literal": {
+                  "Value": "'left'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

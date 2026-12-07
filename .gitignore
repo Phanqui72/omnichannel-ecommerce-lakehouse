@@ -1,0 +1,11 @@
+# Dữ liệu THẬT dùng làm khuôn sinh dataset — tuyệt đối không đưa lên git
+du_lieu_mau*/
+# Thư mục tạm / bản cũ / file trung chuyển
+_transfer/
+dataset_v1/
+Claude outputs/
+**/.venv/
+_commit_tlcn.bat
+_commit_msg.txt
+goi_viet_bao_cao/
+goi_viet_bao_cao.zip

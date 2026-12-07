@@ -1,0 +1,149 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.5.0/schema.json",
+  "name": "81f492e15d555778997d",
+  "position": {
+    "x": 856,
+    "y": 890,
+    "z": 20000,
+    "height": 395,
+    "width": 408,
+    "tabOrder": 20000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_product_changes"
+                    }
+                  },
+                  "Property": "change_date"
+                }
+              },
+              "queryRef": "fct_product_changes.change_date",
+              "nativeQueryRef": "Ngày đổi",
+              "displayName": "Ngày đổi"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_product_changes"
+                    }
+                  },
+                  "Property": "changed_fields"
+                }
+              },
+              "queryRef": "fct_product_changes.changed_fields",
+              "nativeQueryRef": "Thay đổi",
+              "displayName": "Thay đổi"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_product_changes"
+                    }
+                  },
+                  "Property": "prev_retail_price"
+                }
+              },
+              "queryRef": "fct_product_changes.prev_retail_price",
+              "nativeQueryRef": "Giá cũ",
+              "displayName": "Giá cũ"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_product_changes"
+                    }
+                  },
+                  "Property": "retail_price"
+                }
+              },
+              "queryRef": "fct_product_changes.retail_price",
+              "nativeQueryRef": "Giá mới",
+              "displayName": "Giá mới"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Lịch sử thay đổi của sản phẩm'"
+                }
+              }
+            },
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#FFFFFF'"
+                    }
+                  }
+                }
+              }
+            },
+            "background": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#0F766E'"
+                    }
+                  }
+                }
+              }
+            },
+            "bold": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "10D"
+                }
+              }
+            },
+            "alignment": {
+              "expr": {
+                "Literal": {
+                  "Value": "'left'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

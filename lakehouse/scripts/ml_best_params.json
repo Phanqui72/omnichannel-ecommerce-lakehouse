@@ -1,0 +1,97 @@
+{
+  "_ghi_chu": "Sinh bởi ml/research/run_research.py — pipeline (ml_models / ml_forecast) đọc file này nếu tồn tại để dùng tham số đã tinh chỉnh. Xoá file để quay về tham số mặc định.",
+  "_profile": "full",
+  "_created": "2026-12-07 09:15:38",
+  "m1": {
+    "logreg": {
+      "C": 0.02668682309471054,
+      "class_weight": "none"
+    },
+    "rf": {
+      "n_estimators": 150,
+      "max_depth": 4,
+      "min_samples_leaf": 14,
+      "max_features": "0.5",
+      "class_weight": "balanced_subsample"
+    },
+    "gbm": {
+      "learning_rate": 0.019251416088816163,
+      "max_iter": 350,
+      "max_leaf_nodes": 8,
+      "min_samples_leaf": 27,
+      "l2_regularization": 0.014782651425432872,
+      "max_features": 0.4116716288147927
+    }
+  },
+  "m3": {
+    "logreg": {
+      "C": 0.0011269314436321344,
+      "class_weight": "none"
+    },
+    "rf": {
+      "n_estimators": 350,
+      "max_depth": 10,
+      "min_samples_leaf": 9,
+      "max_features": "0.3",
+      "class_weight": "none"
+    },
+    "gbm": {
+      "learning_rate": 0.03925182799315133,
+      "max_iter": 200,
+      "max_leaf_nodes": 14,
+      "min_samples_leaf": 137,
+      "l2_regularization": 8.21936658851017,
+      "max_features": 0.9531100057529602
+    }
+  },
+  "m4": {
+    "nb": {
+      "tfidf_analyzer": "word",
+      "tfidf_ngram": "1-2",
+      "tfidf_min_df": 3,
+      "tfidf_max_df": 0.9,
+      "alpha": 0.5
+    },
+    "logreg": {
+      "tfidf_analyzer": "word",
+      "tfidf_ngram": "1",
+      "tfidf_min_df": 6,
+      "tfidf_max_df": 0.5442462510259598,
+      "C": 0.053080466307759436,
+      "class_weight": "none"
+    },
+    "svm": {
+      "tfidf_analyzer": "char_wb",
+      "tfidf_ngram": "2-5",
+      "tfidf_min_df": 1,
+      "tfidf_max_df": 0.8220305426226195,
+      "C": 0.44369124423312867,
+      "class_weight": "none"
+    }
+  },
+  "m6": {
+    "gbm": {
+      "learning_rate": 0.0893176994534923,
+      "max_iter": 500,
+      "max_leaf_nodes": 42,
+      "min_samples_leaf": 40,
+      "l2_regularization": 0.008235514958809895,
+      "max_features": 0.785252765909164
+    },
+    "rf": {
+      "n_estimators": 60,
+      "max_depth": 14,
+      "min_samples_leaf": 166,
+      "max_features": 0.6391963650868431
+    },
+    "ridge": {
+      "alpha": 1000.0
+    },
+    "hw": {
+      "alpha": 0.05,
+      "beta": 0.0,
+      "gamma": 0.05,
+      "phi": 0.9
+    }
+  }
+}

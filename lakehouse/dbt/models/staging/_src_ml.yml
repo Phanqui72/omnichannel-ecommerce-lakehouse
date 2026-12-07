@@ -1,0 +1,70 @@
+# _src_ml.yml — Kết quả dự báo nhu cầu do scripts/ml_forecast.py ghi (task ml_forecast của DAG), schema lakehouse.ml.
+# dbt chỉ ĐỌC các bảng này để dựng các mart có tag "forecast" (chạy SAU ml_forecast: dbt build --select tag:forecast).
+# Giải thích phương pháp: docs/DU_BAO_NHU_CAU.md
+
+version: 2
+
+sources:
+  - name: ml
+    description: "Kết quả học máy: dự báo nhu cầu (scripts/ml_forecast.py: tb10, tv10, hw, ridge, rf, ml_gbm) và 8 bài toán M1–M9 (scripts/ml_models.py)."
+    database: lakehouse
+    schema: ml
+    tables:
+      - name: demand_forecast
+        description: "SKU × phương pháp × ngày tương lai h = 1..60 tính từ ngày dữ liệu cuối (origin_date)."
+        data_tests:
+          - unique_combination_of_columns:
+              combination: [product_id, method, forecast_date]
+          - expression_is_true:
+              name: demand_forecast__non_negative
+              expression: "forecast_units >= 0"
+        columns:
+          - name: method
+            data_tests:
+              - accepted_values: {values: [tb10, tv10, hw, ridge, rf, ml_gbm]}
+      - name: forecast_backtest
+        description: "Backtest rolling-origin: SKU × ngày gốc × phương pháp, tổng 7 / 30 ngày dự báo và thực tế."
+        data_tests:
+          - unique_combination_of_columns:
+              combination: [origin_date, product_id, method]
+      - name: forecast_backtest_daily
+        description: "Ngày gốc cuối của backtest: SKU × phương pháp × ngày (dự báo và thực tế)."
+      - name: feature_importance
+        description: "Permutation importance của mô hình học máy cuối cùng."
+      - name: model_runs
+        description: "1 dòng / lần chạy mô hình (giữ lịch sử): tham số, số dòng học, WAPE / bias của từng phương pháp."
+      # ---- scripts/ml_models.py (giai đoạn 10). Xuất thẳng cho Power BI (scripts/export_powerbi.py), dbt không biến đổi thêm.
+      - name: model_metrics
+        description: "Chỉ số đánh giá trên tập kiểm tra: bài toán × mô hình × chỉ số (gồm cả M6 = 6 phương pháp dự báo)."
+      - name: model_curves
+        description: "Đường cong để vẽ: ROC, PR, tỉ lệ theo thập phân vị điểm, elbow / silhouette."
+      - name: model_feature_importance
+        description: "Tầm quan trọng đặc trưng của mô hình tốt nhất mỗi bài toán (permutation importance / hệ số)."
+      - name: m1_risk_deciles
+        description: "M1: tỉ lệ huỷ/hoàn thực tế theo 10 nhóm điểm rủi ro (tập kiểm tra)."
+      - name: m1_open_orders
+        description: "M1: điểm rủi ro huỷ/hoàn của đơn đang xử lý / đang giao."
+      - name: m2_cluster_profile
+        description: "M2: hồ sơ từng cụm khách K-Means."
+      - name: m2_cluster_vs_rfm
+        description: "M2: số khách theo cụm × phân khúc RFM theo luật × kênh mua đầu."
+      - name: m3_score_summary
+        description: "M3: số khách và số người dự kiến mua lại theo phân khúc × kênh × thập phân vị điểm."
+      - name: m3_top_customers
+        description: "M3: 1.000 khách có khả năng mua lại cao nhất (customer_no, không có mã khách)."
+      - name: m4_top_terms
+        description: "M4: từ / cụm từ nghiêng về chê / khen (hệ số Logistic Regression)."
+      - name: m4_flagged_reviews
+        description: "M4: đánh giá có số sao lệch với nội dung (vd 5 sao nhưng nội dung chê)."
+      - name: m5_rules
+        description: "M5: luật mua kèm A → B (support, confidence, lift, kiểm tra trên giai đoạn sau, gợi ý combo mới)."
+      - name: m7_anomalies
+        description: "M7: ngày bán bất thường theo kênh / SKU (Isolation Forest, robust z-score) và lý do khả dĩ."
+      - name: m8_centroids
+        description: "M8: đường bán trung bình 12 tháng (đã chuẩn hoá) của từng cụm sản phẩm."
+      - name: m8_product_clusters
+        description: "M8: cụm đường bán của từng sản phẩm, so với giai đoạn vòng đời theo luật."
+      - name: m9_item_reco
+        description: "M9: ROAS, ROAS hoà vốn, ROAS biên và đề xuất ngân sách theo listing (30 ngày cuối, quảng cáo thật)."
+      - name: m9_budget_curve
+        description: "M9: mô phỏng tổng doanh số QC khi nhân ngân sách 0,5–2 lần."

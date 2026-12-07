@@ -1,0 +1,256 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.5.0/schema.json",
+  "name": "b4a0994441a557e69bb1",
+  "position": {
+    "x": 16,
+    "y": 886,
+    "z": 19000,
+    "height": 380,
+    "width": 830,
+    "tabOrder": 19000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ops_dbt_results"
+                    }
+                  },
+                  "Property": "Loại nút"
+                }
+              },
+              "queryRef": "ops_dbt_results.Loại nút",
+              "nativeQueryRef": "Loại nút"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ops_dbt_results"
+                    }
+                  },
+                  "Property": "layer"
+                }
+              },
+              "queryRef": "ops_dbt_results.layer",
+              "nativeQueryRef": "Tầng",
+              "displayName": "Tầng"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ops_dbt_results"
+                    }
+                  },
+                  "Property": "Kết quả"
+                }
+              },
+              "queryRef": "ops_dbt_results.Kết quả",
+              "nativeQueryRef": "Kết quả"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Đo lường"
+                    }
+                  },
+                  "Property": "Thời gian dbt gần nhất (giây)"
+                }
+              },
+              "queryRef": "Đo lường.Thời gian dbt gần nhất (giây)",
+              "nativeQueryRef": "Thời gian dbt gần nhất (giây)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Đo lường"
+                    }
+                  },
+                  "Property": "Dòng ghi (dbt, gần nhất)"
+                }
+              },
+              "queryRef": "Đo lường.Dòng ghi (dbt, gần nhất)",
+              "nativeQueryRef": "Dòng ghi (dbt, gần nhất)"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ops_dbt_results"
+                    }
+                  },
+                  "Property": "node_name"
+                }
+              },
+              "queryRef": "ops_dbt_results.node_name",
+              "nativeQueryRef": "Model / test",
+              "displayName": "Model / test"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Measure": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "Đo lường"
+                  }
+                },
+                "Property": "Thời gian dbt gần nhất (giây)"
+              }
+            },
+            "direction": "Descending"
+          }
+        ],
+        "isDefaultSort": true
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "values": [
+        {
+          "properties": {
+            "backColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "FillRule": {
+                      "Input": {
+                        "Measure": {
+                          "Expression": {
+                            "SourceRef": {
+                              "Entity": "Đo lường"
+                            }
+                          },
+                          "Property": "Thời gian dbt gần nhất (giây)"
+                        }
+                      },
+                      "FillRule": {
+                        "linearGradient2": {
+                          "min": {
+                            "color": {
+                              "Literal": {
+                                "Value": "'#F8FAFC'"
+                              }
+                            }
+                          },
+                          "max": {
+                            "color": {
+                              "Literal": {
+                                "Value": "'#F97316'"
+                              }
+                            }
+                          },
+                          "nullColoringStrategy": {
+                            "strategy": {
+                              "Literal": {
+                                "Value": "'asZero'"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "selector": {
+            "data": [
+              {
+                "dataViewWildcard": {
+                  "matchingOption": 1
+                }
+              }
+            ],
+            "metadata": "Đo lường.Thời gian dbt gần nhất (giây)"
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Các bước dbt lần gần nhất (chậm nhất ở trên)'"
+                }
+              }
+            },
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#FFFFFF'"
+                    }
+                  }
+                }
+              }
+            },
+            "background": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#334155'"
+                    }
+                  }
+                }
+              }
+            },
+            "bold": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "10D"
+                }
+              }
+            },
+            "alignment": {
+              "expr": {
+                "Literal": {
+                  "Value": "'left'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

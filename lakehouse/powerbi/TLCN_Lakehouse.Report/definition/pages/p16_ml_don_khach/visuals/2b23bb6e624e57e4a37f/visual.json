@@ -1,0 +1,209 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.5.0/schema.json",
+  "name": "2b23bb6e624e57e4a37f",
+  "position": {
+    "x": 16,
+    "y": 1000,
+    "z": 15000,
+    "height": 260,
+    "width": 620,
+    "tabOrder": 15000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_m2_cluster_profile"
+                    }
+                  },
+                  "Property": "cluster_name"
+                }
+              },
+              "queryRef": "ml_m2_cluster_profile.cluster_name",
+              "nativeQueryRef": "Cụm",
+              "displayName": "Cụm"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_m2_cluster_profile"
+                    }
+                  },
+                  "Property": "customers"
+                }
+              },
+              "queryRef": "ml_m2_cluster_profile.customers",
+              "nativeQueryRef": "Số khách",
+              "displayName": "Số khách"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_m2_cluster_profile"
+                    }
+                  },
+                  "Property": "share_customers"
+                }
+              },
+              "queryRef": "ml_m2_cluster_profile.share_customers",
+              "nativeQueryRef": "% khách",
+              "displayName": "% khách"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_m2_cluster_profile"
+                    }
+                  },
+                  "Property": "avg_recency"
+                }
+              },
+              "queryRef": "ml_m2_cluster_profile.avg_recency",
+              "nativeQueryRef": "Ngày từ lần mua cuối",
+              "displayName": "Ngày từ lần mua cuối"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_m2_cluster_profile"
+                    }
+                  },
+                  "Property": "avg_orders"
+                }
+              },
+              "queryRef": "ml_m2_cluster_profile.avg_orders",
+              "nativeQueryRef": "Số đơn TB",
+              "displayName": "Số đơn TB"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_m2_cluster_profile"
+                    }
+                  },
+                  "Property": "avg_revenue"
+                }
+              },
+              "queryRef": "ml_m2_cluster_profile.avg_revenue",
+              "nativeQueryRef": "Doanh thu / khách",
+              "displayName": "Doanh thu / khách"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_m2_cluster_profile"
+                    }
+                  },
+                  "Property": "share_revenue"
+                }
+              },
+              "queryRef": "ml_m2_cluster_profile.share_revenue",
+              "nativeQueryRef": "% doanh thu",
+              "displayName": "% doanh thu"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "total": [
+        {
+          "properties": {
+            "totals": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'M2 · Hồ sơ từng cụm K-Means'"
+                }
+              }
+            },
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#FFFFFF'"
+                    }
+                  }
+                }
+              }
+            },
+            "background": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#9D174D'"
+                    }
+                  }
+                }
+              }
+            },
+            "bold": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "10D"
+                }
+              }
+            },
+            "alignment": {
+              "expr": {
+                "Literal": {
+                  "Value": "'left'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

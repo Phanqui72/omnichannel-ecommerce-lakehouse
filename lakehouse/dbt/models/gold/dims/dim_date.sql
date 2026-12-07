@@ -1,5 +1,5 @@
 {#
-  dim_date — 1 dòng / ngày, 01/01/2024 → 31/12/2026.
+  dim_date — 1 dòng / ngày, 01/01/2024 → 31/12/2027 (năm 2027 để chứa ngày dự báo / dự phóng tồn kho; has_data = false).
   month_close_date: tháng M chốt số vào ngày 15 tháng M+1 (quy ước hai loại doanh thu).
   is_double_day: ngày đôi (9/9, 10/10, 11/11, 12/12...) — ngày sale lớn trên sàn.
 #}
@@ -8,7 +8,7 @@ with as_of as (
 ),
 days as (
     select d as date_day
-    from unnest(sequence(date '2024-01-01', date '2026-12-31', interval '1' day)) as t(d)
+    from unnest(sequence(date '2024-01-01', date '2027-12-31', interval '1' day)) as t(d)
 )
 select
     d.date_day,

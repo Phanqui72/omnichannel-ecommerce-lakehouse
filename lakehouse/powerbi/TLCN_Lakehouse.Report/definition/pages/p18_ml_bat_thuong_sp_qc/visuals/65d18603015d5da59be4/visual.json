@@ -1,0 +1,337 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.5.0/schema.json",
+  "name": "65d18603015d5da59be4",
+  "position": {
+    "x": 16,
+    "y": 410,
+    "z": 6000,
+    "height": 270,
+    "width": 1248,
+    "tabOrder": 6000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_m7_anomalies"
+                    }
+                  },
+                  "Property": "d"
+                }
+              },
+              "queryRef": "ml_m7_anomalies.d",
+              "nativeQueryRef": "Ngày",
+              "displayName": "Ngày"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_m7_anomalies"
+                    }
+                  },
+                  "Property": "level"
+                }
+              },
+              "queryRef": "ml_m7_anomalies.level",
+              "nativeQueryRef": "Cấp",
+              "displayName": "Cấp"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_m7_anomalies"
+                    }
+                  },
+                  "Property": "key"
+                }
+              },
+              "queryRef": "ml_m7_anomalies.key",
+              "nativeQueryRef": "Kênh / mã SP",
+              "displayName": "Kênh / mã SP"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dim_product"
+                    }
+                  },
+                  "Property": "product_label"
+                }
+              },
+              "queryRef": "dim_product.product_label",
+              "nativeQueryRef": "Sản phẩm",
+              "displayName": "Sản phẩm"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Đo lường"
+                    }
+                  },
+                  "Property": "Giá trị thực tế"
+                }
+              },
+              "queryRef": "Đo lường.Giá trị thực tế",
+              "nativeQueryRef": "Giá trị thực tế"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Đo lường"
+                    }
+                  },
+                  "Property": "Mức thường ngày"
+                }
+              },
+              "queryRef": "Đo lường.Mức thường ngày",
+              "nativeQueryRef": "Mức thường ngày"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Đo lường"
+                    }
+                  },
+                  "Property": "Điểm z"
+                }
+              },
+              "queryRef": "Đo lường.Điểm z",
+              "nativeQueryRef": "Điểm z"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_m7_anomalies"
+                    }
+                  },
+                  "Property": "kind"
+                }
+              },
+              "queryRef": "ml_m7_anomalies.kind",
+              "nativeQueryRef": "Loại",
+              "displayName": "Loại"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_m7_anomalies"
+                    }
+                  },
+                  "Property": "method"
+                }
+              },
+              "queryRef": "ml_m7_anomalies.method",
+              "nativeQueryRef": "Phát hiện bởi",
+              "displayName": "Phát hiện bởi"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ml_m7_anomalies"
+                    }
+                  },
+                  "Property": "explain"
+                }
+              },
+              "queryRef": "ml_m7_anomalies.explain",
+              "nativeQueryRef": "Lý do khả dĩ",
+              "displayName": "Lý do khả dĩ"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "ml_m7_anomalies"
+                  }
+                },
+                "Property": "d"
+              }
+            },
+            "direction": "Descending"
+          }
+        ],
+        "isDefaultSort": true
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "values": [
+        {
+          "properties": {
+            "backColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "FillRule": {
+                      "Input": {
+                        "Measure": {
+                          "Expression": {
+                            "SourceRef": {
+                              "Entity": "Đo lường"
+                            }
+                          },
+                          "Property": "Điểm z"
+                        }
+                      },
+                      "FillRule": {
+                        "linearGradient3": {
+                          "min": {
+                            "color": {
+                              "Literal": {
+                                "Value": "'#2563EB'"
+                              }
+                            }
+                          },
+                          "mid": {
+                            "color": {
+                              "Literal": {
+                                "Value": "'#FFFFFF'"
+                              }
+                            }
+                          },
+                          "max": {
+                            "color": {
+                              "Literal": {
+                                "Value": "'#DC2626'"
+                              }
+                            }
+                          },
+                          "nullColoringStrategy": {
+                            "strategy": {
+                              "Literal": {
+                                "Value": "'asZero'"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "selector": {
+            "data": [
+              {
+                "dataViewWildcard": {
+                  "matchingOption": 1
+                }
+              }
+            ],
+            "metadata": "Đo lường.Điểm z"
+          }
+        }
+      ],
+      "total": [
+        {
+          "properties": {
+            "totals": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'M7 · Danh sách ngày bất thường (mới nhất ở trên)'"
+                }
+              }
+            },
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#FFFFFF'"
+                    }
+                  }
+                }
+              }
+            },
+            "background": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#BE123C'"
+                    }
+                  }
+                }
+              }
+            },
+            "bold": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "10D"
+                }
+              }
+            },
+            "alignment": {
+              "expr": {
+                "Literal": {
+                  "Value": "'left'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

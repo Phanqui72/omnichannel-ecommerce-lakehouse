@@ -1,0 +1,147 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.5.0/schema.json",
+  "name": "277e283327855af6bf6d",
+  "position": {
+    "x": 16,
+    "y": 946,
+    "z": 18000,
+    "height": 280,
+    "width": 1248,
+    "tabOrder": 18000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dim_product"
+                    }
+                  },
+                  "Property": "product_label"
+                }
+              },
+              "queryRef": "dim_product.product_label",
+              "nativeQueryRef": "Sản phẩm",
+              "displayName": "Sản phẩm"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mart_product_scorecard"
+                    }
+                  },
+                  "Property": "Đề xuất"
+                }
+              },
+              "queryRef": "mart_product_scorecard.Đề xuất",
+              "nativeQueryRef": "Đề xuất"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mart_product_scorecard"
+                    }
+                  },
+                  "Property": "Giai đoạn vòng đời"
+                }
+              },
+              "queryRef": "mart_product_scorecard.Giai đoạn vòng đời",
+              "nativeQueryRef": "Giai đoạn vòng đời"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mart_product_scorecard"
+                    }
+                  },
+                  "Property": "reasons"
+                }
+              },
+              "queryRef": "mart_product_scorecard.reasons",
+              "nativeQueryRef": "Lý do",
+              "displayName": "Lý do"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Đề xuất theo sản phẩm (chi tiết ở trang 10)'"
+                }
+              }
+            },
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#FFFFFF'"
+                    }
+                  }
+                }
+              }
+            },
+            "background": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#7C3AED'"
+                    }
+                  }
+                }
+              }
+            },
+            "bold": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "10D"
+                }
+              }
+            },
+            "alignment": {
+              "expr": {
+                "Literal": {
+                  "Value": "'left'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

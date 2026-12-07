@@ -1,0 +1,8 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.0.0/schema.json",
+  "name": "p18_ml_bat_thuong_sp_qc",
+  "displayName": "18. Học máy: bất thường, SP, QC",
+  "displayOption": "FitToWidth",
+  "height": 1980,
+  "width": 1280
+}

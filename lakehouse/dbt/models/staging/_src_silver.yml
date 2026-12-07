@@ -73,6 +73,15 @@ sources:
             data_tests: [not_null]
           - name: seller_received_amount
             data_tests: [not_null]
+          - name: payment_method
+            description: "Giai đoạn 10: cod / tra_truoc / ket_hop — suy từ payment.codAmount và tiền chuyển khoản / cọc / thẻ ở PHIÊN BẢN ĐẦU của đơn (lúc đặt)"
+            data_tests:
+              - not_null
+              - accepted_values: {values: [cod, tra_truoc, ket_hop]}
+          - name: ship_province
+            description: "Tỉnh giao tới (phần cuối shippingAddress.location). Không lưu phường / địa chỉ."
+            data_tests:
+              - relationships: {to: "ref('seed_province_region')", field: province_name, config: {severity: warn}}
 
       - name: stg_nhanh__order_lines
         description: "1 dòng / dòng sản phẩm của đơn. revenue_amount = giá × SL − chiết khấu (chiết khấu Nhanh tính trên 1 đơn vị)."

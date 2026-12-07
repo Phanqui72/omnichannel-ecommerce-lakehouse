@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Chạy lại phần quảng cáo (dữ liệu mô phỏng + các bảng phụ thuộc) rồi xuất Parquet cho Power BI.
+set -e
+cd /opt/airflow/dbt
+DBT_TARGET_PATH=/tmp/dbt_t DBT_LOG_PATH=/tmp/dbt_t /home/airflow/dbt-venv/bin/dbt build \
+  --select int_shopee_ads_simulated+ --exclude tag:forecast 2>&1 | tail -30
+GOLD_SCHEMA=${GOLD_SCHEMA:-dbt_dev_gold} python /opt/airflow/scripts/export_powerbi.py \
+  --trino http://trino:8080 --out /opt/airflow/exports/gold 2>&1 | tail -8
+echo XONG

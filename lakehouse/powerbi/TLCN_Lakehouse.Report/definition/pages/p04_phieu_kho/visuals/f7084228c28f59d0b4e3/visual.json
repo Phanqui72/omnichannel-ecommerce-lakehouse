@@ -1,0 +1,239 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.5.0/schema.json",
+  "name": "f7084228c28f59d0b4e3",
+  "position": {
+    "x": 16,
+    "y": 652,
+    "z": 23000,
+    "height": 510,
+    "width": 760,
+    "tabOrder": 23000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_purchase_orders"
+                    }
+                  },
+                  "Property": "po_id"
+                }
+              },
+              "queryRef": "fct_purchase_orders.po_id",
+              "nativeQueryRef": "Mã đơn NCC",
+              "displayName": "Mã đơn NCC"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dim_product"
+                    }
+                  },
+                  "Property": "product_label"
+                }
+              },
+              "queryRef": "dim_product.product_label",
+              "nativeQueryRef": "Sản phẩm",
+              "displayName": "Sản phẩm"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_purchase_orders"
+                    }
+                  },
+                  "Property": "supplier"
+                }
+              },
+              "queryRef": "fct_purchase_orders.supplier",
+              "nativeQueryRef": "NCC",
+              "displayName": "NCC"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_purchase_orders"
+                    }
+                  },
+                  "Property": "order_date"
+                }
+              },
+              "queryRef": "fct_purchase_orders.order_date",
+              "nativeQueryRef": "Ngày đặt",
+              "displayName": "Ngày đặt"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_purchase_orders"
+                    }
+                  },
+                  "Property": "expected_date"
+                }
+              },
+              "queryRef": "fct_purchase_orders.expected_date",
+              "nativeQueryRef": "Dự kiến về",
+              "displayName": "Dự kiến về"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_purchase_orders"
+                    }
+                  },
+                  "Property": "received_date"
+                }
+              },
+              "queryRef": "fct_purchase_orders.received_date",
+              "nativeQueryRef": "Ngày về",
+              "displayName": "Ngày về"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_purchase_orders"
+                    }
+                  },
+                  "Property": "status"
+                }
+              },
+              "queryRef": "fct_purchase_orders.status",
+              "nativeQueryRef": "Trạng thái",
+              "displayName": "Trạng thái"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_purchase_orders"
+                    }
+                  },
+                  "Property": "quantity"
+                }
+              },
+              "queryRef": "fct_purchase_orders.quantity",
+              "nativeQueryRef": "SL",
+              "displayName": "SL"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_purchase_orders"
+                    }
+                  },
+                  "Property": "delay_days"
+                }
+              },
+              "queryRef": "fct_purchase_orders.delay_days",
+              "nativeQueryRef": "Trễ (ngày)",
+              "displayName": "Trễ (ngày)"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_purchase_orders"
+                    }
+                  },
+                  "Property": "is_overdue"
+                }
+              },
+              "queryRef": "fct_purchase_orders.is_overdue",
+              "nativeQueryRef": "Quá hạn",
+              "displayName": "Quá hạn"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Đơn đặt nhà cung cấp'"
+                }
+              }
+            },
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#FFFFFF'"
+                    }
+                  }
+                }
+              }
+            },
+            "background": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#C2410C'"
+                    }
+                  }
+                }
+              }
+            },
+            "bold": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "10D"
+                }
+              }
+            },
+            "alignment": {
+              "expr": {
+                "Literal": {
+                  "Value": "'left'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

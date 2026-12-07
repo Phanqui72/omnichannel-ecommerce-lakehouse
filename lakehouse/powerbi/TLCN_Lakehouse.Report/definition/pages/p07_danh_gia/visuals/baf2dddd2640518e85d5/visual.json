@@ -1,0 +1,179 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.5.0/schema.json",
+  "name": "baf2dddd2640518e85d5",
+  "position": {
+    "x": 16,
+    "y": 846,
+    "z": 16000,
+    "height": 290,
+    "width": 1248,
+    "tabOrder": 16000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_reviews"
+                    }
+                  },
+                  "Property": "review_date"
+                }
+              },
+              "queryRef": "fct_reviews.review_date",
+              "nativeQueryRef": "Ngày",
+              "displayName": "Ngày"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dim_product"
+                    }
+                  },
+                  "Property": "product_label"
+                }
+              },
+              "queryRef": "dim_product.product_label",
+              "nativeQueryRef": "Sản phẩm",
+              "displayName": "Sản phẩm"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_reviews"
+                    }
+                  },
+                  "Property": "rating_star"
+                }
+              },
+              "queryRef": "fct_reviews.rating_star",
+              "nativeQueryRef": "Sao",
+              "displayName": "Sao"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_reviews"
+                    }
+                  },
+                  "Property": "comment"
+                }
+              },
+              "queryRef": "fct_reviews.comment",
+              "nativeQueryRef": "Nội dung",
+              "displayName": "Nội dung"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_reviews"
+                    }
+                  },
+                  "Property": "low_rating_reasons"
+                }
+              },
+              "queryRef": "fct_reviews.low_rating_reasons",
+              "nativeQueryRef": "Lý do",
+              "displayName": "Lý do"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_reviews"
+                    }
+                  },
+                  "Property": "order_status_name"
+                }
+              },
+              "queryRef": "fct_reviews.order_status_name",
+              "nativeQueryRef": "Trạng thái đơn",
+              "displayName": "Trạng thái đơn"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Chi tiết đánh giá (lọc số sao ở trên để xem đánh giá xấu)'"
+                }
+              }
+            },
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#FFFFFF'"
+                    }
+                  }
+                }
+              }
+            },
+            "background": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#B45309'"
+                    }
+                  }
+                }
+              }
+            },
+            "bold": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "10D"
+                }
+              }
+            },
+            "alignment": {
+              "expr": {
+                "Literal": {
+                  "Value": "'left'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

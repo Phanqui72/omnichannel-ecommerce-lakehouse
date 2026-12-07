@@ -1,0 +1,35 @@
+province_name,province_short,region_code,is_metro
+Thành phố Hồ Chí Minh,Hồ Chí Minh,nam,true
+Thành phố Hà Nội,Hà Nội,bac,true
+Tỉnh Đồng Nai,Đồng Nai,nam,false
+Thành phố Hải Phòng,Hải Phòng,bac,true
+Tỉnh Bắc Ninh,Bắc Ninh,bac,false
+Thành phố Đà Nẵng,Đà Nẵng,trung,true
+Thành phố Cần Thơ,Cần Thơ,nam,true
+Tỉnh Nghệ An,Nghệ An,trung,false
+Tỉnh Thanh Hóa,Thanh Hóa,trung,false
+Tỉnh Hưng Yên,Hưng Yên,bac,false
+Tỉnh Lâm Đồng,Lâm Đồng,trung,false
+Tỉnh Tây Ninh,Tây Ninh,nam,false
+Tỉnh Quảng Ninh,Quảng Ninh,bac,false
+Tỉnh Khánh Hòa,Khánh Hòa,trung,false
+Tỉnh An Giang,An Giang,nam,false
+Tỉnh Phú Thọ,Phú Thọ,bac,false
+Tỉnh Đắk Lắk,Đắk Lắk,trung,false
+Thành phố Huế,Huế,trung,true
+Tỉnh Đồng Tháp,Đồng Tháp,nam,false
+Tỉnh Vĩnh Long,Vĩnh Long,nam,false
+Tỉnh Thái Nguyên,Thái Nguyên,bac,false
+Tỉnh Gia Lai,Gia Lai,trung,false
+Tỉnh Quảng Ngãi,Quảng Ngãi,trung,false
+Tỉnh Ninh Bình,Ninh Bình,bac,false
+Tỉnh Cà Mau,Cà Mau,nam,false
+Tỉnh Quảng Trị,Quảng Trị,trung,false
+Tỉnh Hà Tĩnh,Hà Tĩnh,trung,false
+Tỉnh Lào Cai,Lào Cai,bac,false
+Tỉnh Lạng Sơn,Lạng Sơn,bac,false
+Tỉnh Tuyên Quang,Tuyên Quang,bac,false
+Tỉnh Sơn La,Sơn La,bac,false
+Tỉnh Điện Biên,Điện Biên,bac,false
+Tỉnh Cao Bằng,Cao Bằng,bac,false
+Tỉnh Lai Châu,Lai Châu,bac,false

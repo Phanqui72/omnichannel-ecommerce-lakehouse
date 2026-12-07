@@ -81,3 +81,12 @@ models:
         data_tests: [not_null]
       - name: depot_group
         data_tests: [not_null]
+
+  - name: int_shopee_ads_simulated
+    description: "Quảng cáo Shopee MÔ PHỎNG 01/01/2024 → trước ngày có dữ liệu thật, sinh từ hồ sơ chiến dịch thật × mùa vụ listing. Không dùng cho lãi lỗ."
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [campaign_id, ads_date]
+      - expression_is_true:
+          name: ads_sim__sane
+          expression: "clicks <= impressions and expense >= 0 and direct_orders <= broad_orders"

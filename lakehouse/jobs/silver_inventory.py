@@ -32,8 +32,8 @@ from datetime import date, timedelta
 
 from pyspark.sql import DataFrame, functions as F
 
-from silver_common import (null_if, MONEY, SILVER, bronze, build_spark, ensure_namespace, js, latest_per_key, replace_table,
-                           report, table_exists, with_retry)
+from silver_common import (null_if, MONEY, SILVER, bronze, build_spark, cluster_by, ensure_namespace, js, latest_per_key,
+                           replace_table, report, table_exists, with_retry)
 
 T_INV = f"{SILVER}.stg_nhanh__inventory"
 T_BILLS = f"{SILVER}.stg_nhanh__inventory_bills"
@@ -86,14 +86,16 @@ def build_inventory(bronze_inv: DataFrame) -> DataFrame:
 
 def write_inventory(spark, args) -> str:
     src = bronze(spark, "nhanh_inventory")
+    # Hơn 1.000 partition ngày: ghi lần lượt từng ngày (clustered), nếu mở song song mỗi ngày 1 file → executor hết RAM
     if args.full or not table_exists(spark, T_INV):
-        replace_table(build_inventory(src), T_INV, partition_by=[F.col("snapshot_date")])
+        replace_table(build_inventory(src), T_INV, partition_by=[F.col("snapshot_date")], clustered=["snapshot_date"])
         return "toàn bộ"
     end = src.agg(F.max("dt")).first()[0]
     start = end - timedelta(days=args.lookback_days)
-    df = build_inventory(src.where(F.col("dt").between(F.lit(start), F.lit(end)))) \
-        .withColumn("_silver_loaded_at", F.current_timestamp())
-    with_retry(f"ghi {T_INV}", lambda: df.writeTo(T_INV).overwritePartitions())
+    df = cluster_by(build_inventory(src.where(F.col("dt").between(F.lit(start), F.lit(end))))
+                    .withColumn("_silver_loaded_at", F.current_timestamp()), ["snapshot_date"])
+    with_retry(f"ghi {T_INV}",
+               lambda: df.writeTo(T_INV).option("fanout-enabled", "false").overwritePartitions())
     return f"{start} → {end}"
 
 

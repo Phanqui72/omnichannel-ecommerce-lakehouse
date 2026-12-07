@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Chạy lại 1 vài bài toán học máy rồi xuất Parquet:  bash runmltask m4   |   bash runmltask m1,m4
+LOG=/opt/airflow/exports/mllogs
+mkdir -p "$LOG"
+export GOLD_SCHEMA=${GOLD_SCHEMA:-dbt_dev_gold}
+python /opt/airflow/scripts/ml_models.py --trino http://trino:8080 --tasks "${1:-all}" > "$LOG/ml_models_$1.log" 2>&1 \
+  || echo "có bài toán LỖI, xem $LOG/ml_models_$1.log"
+python /opt/airflow/scripts/export_powerbi.py --trino http://trino:8080 --out /opt/airflow/exports/gold > "$LOG/export.log" 2>&1
+echo "XONG $(date)"

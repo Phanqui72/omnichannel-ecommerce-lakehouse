@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Dựng image + bật container "research" (Jupyter cho ml/research) TỪ TRONG container airflow (qua docker socket),
+# dùng khi không tiện chạy start_research.bat. Tham số $1 = "run" → chạy luôn nghiên cứu profile full ở chế độ nền
+# (log: ml/research/outputs/run.log). Ví dụ:  bash startresearch      |   bash startresearch run
+python - "$1" <<'PY'
+import io, sys, time, docker
+client = docker.from_env()
+me = client.containers.get(__import__("socket").gethostname())
+src = next(m["Source"] for m in me.attrs["Mounts"] if m["Destination"] == "/opt/airflow/exports")
+root = src.rsplit("/exports", 1)[0] if "/exports" in src else src.rsplit("\\exports", 1)[0]
+print("thư mục lakehouse trên máy:", root)
+dockerfile = open("/opt/airflow/scripts/research.Dockerfile", "rb").read()
+try:
+    client.images.get("tlcn/research:py311")
+    print("image tlcn/research:py311 đã có")
+except docker.errors.ImageNotFound:
+    print("đang build image (vài phút)...")
+    _, logs = client.images.build(fileobj=io.BytesIO(dockerfile), tag="tlcn/research:py311", rm=True)
+    print("build xong")
+try:
+    c = client.containers.get("research")
+    if c.status != "running":
+        c.start()
+except docker.errors.NotFound:
+    c = client.containers.run("tlcn/research:py311", name="research", detach=True,
+                              ports={"8888/tcp": ("127.0.0.1", 8888)}, mem_limit="6g",
+                              volumes={root: {"bind": "/work", "mode": "rw"}},
+                              labels={"tlcn.role": "research"})
+time.sleep(3)
+print("container research:", client.containers.get("research").status, "→ http://localhost:8888/?token=tlcn")
+if len(sys.argv) > 1 and sys.argv[1] == "run":
+    cmd = ["bash", "-lc", "mkdir -p ml/research/outputs && cd /work && nohup python ml/research/run_research.py "
+           "--profile full --apply-best-params > ml/research/outputs/run.log 2>&1 &"]
+    c = client.containers.get("research")
+    c.exec_run(cmd, workdir="/work", detach=True)
+    print("đã chạy nghiên cứu nền — theo dõi ml/research/outputs/run.log")
+PY

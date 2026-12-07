@@ -5,83 +5,126 @@
  ],
  "seed": 2026,
  "scale": 1.0,
- "orders_unique": 193017,
- "customers": 148332,
+ "orders_unique": 192339,
+ "customers": 147882,
  "tables": {
   "manual/category": {
    "rows": 330,
    "files": 12
   },
+  "manual/gift_list": {
+   "rows": 6,
+   "files": 3
+  },
+  "manual/lead_time": {
+   "rows": 3096,
+   "files": 24
+  },
   "manual/product_category": {
    "rows": 2738,
    "files": 12
+  },
+  "manual/purchase_orders": {
+   "rows": 1898,
+   "files": 24
+  },
+  "manual/shop": {
+   "rows": 93,
+   "files": 13
   },
   "manual/shopee_listing_map": {
    "rows": 4224,
    "files": 12
   },
   "nhanh/brands": {
-   "rows": 1800,
-   "files": 36
+   "rows": 2400,
+   "files": 48
   },
   "nhanh/categories": {
-   "rows": 1044,
-   "files": 36
+   "rows": 1392,
+   "files": 48
   },
   "nhanh/combos": {
-   "rows": 1943,
-   "files": 36
+   "rows": 2819,
+   "files": 48
   },
   "nhanh/depots": {
-   "rows": 130,
-   "files": 36
+   "rows": 226,
+   "files": 48
   },
   "nhanh/inventory": {
    "rows": 237574,
    "files": 1044
   },
   "nhanh/inventory_bills": {
-   "rows": 263169,
+   "rows": 261697,
    "files": 1044
+  },
+  "nhanh/inventory_bills_deleted": {
+   "rows": 563,
+   "files": 157
   },
   "nhanh/orders": {
-   "rows": 504514,
+   "rows": 504333,
    "files": 1044
   },
+  "nhanh/orders_deleted": {
+   "rows": 14,
+   "files": 13
+  },
   "nhanh/products": {
-   "rows": 8222,
-   "files": 36
+   "rows": 11486,
+   "files": 48
+  },
+  "shopee/ads_campaign_daily": {
+   "rows": 45640,
+   "files": 978
+  },
+  "shopee/ads_daily_summary": {
+   "rows": 978,
+   "files": 978
   },
   "shopee/product_performance": {
    "rows": 170153,
    "files": 2380
   },
   "shopee/reviews": {
-   "rows": 43706,
+   "rows": 44047,
    "files": 298
   }
  },
  "orders_by_shop": {
-  "shopee_hcm": 124639,
-  "shopee_hn": 36287,
-  "admin": 2124,
-  "tiktok_main": 28765,
-  "tiktok_2": 1202
+  "shopee_hcm": 124568,
+  "shopee_hn": 36152,
+  "admin": 1866,
+  "tiktok_main": 28619,
+  "tiktok_2": 1134
  },
  "final_status": {
-  "60": 160212,
-  "74": 6468,
-  "64": 3905,
-  "68": 2785,
-  "63": 14955,
-  "72": 2825,
-  "58": 745,
-  "71": 59,
-  "59": 833,
-  "61": 6,
-  "56": 214,
-  "43": 1,
-  "54": 6,
-  "57": 3
+  "74": 6580,
+  "72": 2912,
+  "60": 160417,
+  "63": 15097,
+  "58": 733,
+  "64": 3946,
+  "68": 1613,
+  "59": 808,
+  "71": 56,
+  "61": 16,
+  "43": 4,
+  "56": 148,
+  "54": 9
+ },
+ "extras": {
+  "stuck_wholesale_orders": 5,
+  "partial_return_orders": 2494,
+  "auto_gift_lines": 1155,
+  "duplicate_bills_deleted": 165,
+  "purchase_orders": 606,
+  "ads_campaigns": 100,
+  "combo_changes": {
+   "40723275": "2026-08-01",
+   "40764461": "2026-08-01"
+  }
  }
 }

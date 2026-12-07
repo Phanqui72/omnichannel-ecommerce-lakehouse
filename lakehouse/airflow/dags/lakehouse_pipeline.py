@@ -1,6 +1,6 @@
 """
 DAG lakehouse_pipeline — chạy toàn bộ pipeline TLCN: Landing → Bronze → Silver → dbt (seed, test, int_*, Gold)
-→ ghi số đo vận hành → làm mới dashboard.
+→ dự báo nhu cầu (baseline + học máy) → mart dự báo → xuất Parquet cho Power BI → ghi số đo vận hành → dashboard.
 
 Tham số khi bấm "Trigger DAG w/ config":
   mode            incremental (mặc định) | full
@@ -14,7 +14,12 @@ Tham số khi bấm "Trigger DAG w/ config":
 Luồng:
   check_infra ─► landing (bỏ qua nếu reload_landing = false) ─► bronze[21 entity, lần lượt]
      ─► silver_catalog ─► silver_orders ─► silver_inventory ─► silver_shopee
-     ─► dbt_build (seed + 132 test Silver + int_* + Gold; DỪNG nếu có test mức error)
+     ─► dbt_build (seed + test Silver + int_* + Gold, TRỪ tag forecast; DỪNG nếu có test mức error)
+     ─► ml_forecast (scripts/ml_forecast.py: tb10 / tv10 / Holt-Winters / Ridge / Random Forest / Gradient Boosting
+                     + backtest → lakehouse.ml.*)
+     ─► dbt_forecast (dbt build --select tag:forecast source:ml: dự phóng tồn kho, độ chính xác, đề xuất SP)
+     ─► ml_models (scripts/ml_models.py: 8 bài toán M1–M5, M7–M9 → lakehouse.ml.m*_*, model_metrics)
+     ─► export_powerbi (scripts/export_powerbi.py → exports/gold/*.parquet cho Power BI)
      ─► record_run_stats (luôn chạy, kể cả khi bước trước lỗi) ─► build_dashboard
 
 Spark chạy trong container spark-master: Airflow gọi `spark-submit` qua Docker socket (lakehouse_common.run_in_container).
@@ -46,6 +51,12 @@ DBT_BIN = os.getenv("DBT_BIN", "/home/airflow/dbt-venv/bin/dbt")
 # dbt (chạy tay, user root) tạo ra → user airflow (uid 50000) không ghi được → "Permission denied: dbt/logs/dbt.log"
 DBT_RUN_DIR = Path(os.getenv("DBT_RUN_DIR", "/opt/airflow/logs/dbt"))
 LAKEHOUSE_BUCKET = os.getenv("LAKEHOUSE_BUCKET", "lakehouse")
+# Kết quả dbt của từng lần gọi (dbt ghi đè run_results.json nên mỗi task dùng 1 thư mục target riêng)
+DBT_TARGETS = {"dbt_build": DBT_RUN_DIR / "target", "dbt_forecast": DBT_RUN_DIR / "target_forecast"}
+DBT_ENV = {"DBT_PROFILES_DIR": str(DBT_DIR),
+           "DBT_LOG_PATH": str(DBT_RUN_DIR),
+           "DBT_TRINO_HOST": os.getenv("DBT_TRINO_HOST", "trino"),
+           "DBT_TRINO_PORT": os.getenv("DBT_TRINO_PORT", "8080")}
 LANDING_BUCKET = os.getenv("LANDING_BUCKET", "landing")
 
 # Danh sách entity dự phòng khi không đọc được summary.json
@@ -79,7 +90,8 @@ def _spark_job(script: str, *args: str) -> None:
         "mode": Param("incremental", enum=["incremental", "full"], description="incremental | full"),
         "reload_landing": Param(False, type="boolean", description="Đẩy lại dataset lên landing trước"),
         "bronze_days": Param(3, type="integer", minimum=1, description="Số ngày cuối nạp lại Bronze (incremental)"),
-        "end_date": Param("", type="string", description="Ngày dữ liệu cuối YYYY-MM-DD, trống = theo dataset"),
+        # type ["null", "string"]: cho phép để trống trên form Trigger (type="string" + "" bị form coi là ô bắt buộc)
+        "end_date": Param(None, type=["null", "string"], description="Ngày dữ liệu cuối YYYY-MM-DD, trống = theo dataset"),
     },
     tags=["tlcn", "pipeline"],
     doc_md=__doc__,
@@ -168,14 +180,46 @@ def lakehouse_pipeline():
     # ------------------------------------------------------------------ 4. dbt
     dbt_build = BashOperator(
         task_id="dbt_build",
-        bash_command=f"cd {DBT_DIR} && {DBT_BIN} build --exclude source:airflow_smoke",
-        env={"DBT_PROFILES_DIR": str(DBT_DIR),
-             "DBT_TARGET_PATH": str(DBT_RUN_DIR / "target"),
-             "DBT_LOG_PATH": str(DBT_RUN_DIR),
-             "DBT_TRINO_HOST": os.getenv("DBT_TRINO_HOST", "trino"),
-             "DBT_TRINO_PORT": os.getenv("DBT_TRINO_PORT", "8080")},
+        # tag:forecast + source:ml chạy sau khi có kết quả dự báo (task dbt_forecast)
+        bash_command=f"cd {DBT_DIR} && {DBT_BIN} build --exclude source:airflow_smoke source:ml tag:forecast",
+        env={**DBT_ENV, "DBT_TARGET_PATH": str(DBT_TARGETS["dbt_build"])},
         append_env=True,
         retries=0,                  # test lỗi là lỗi dữ liệu, chạy lại không giúp gì
+    )
+
+    # ------------------------------------------------------------------ 4b. dự báo nhu cầu + mart dự báo
+    ml_forecast = BashOperator(
+        task_id="ml_forecast",
+        bash_command="python /opt/airflow/scripts/ml_forecast.py --trino http://trino:8080",
+        env={"GOLD_SCHEMA": os.getenv("GOLD_SCHEMA", "dbt_dev_gold")},
+        append_env=True,
+        retries=0,
+    )
+
+    dbt_forecast = BashOperator(
+        task_id="dbt_forecast",
+        bash_command=f"cd {DBT_DIR} && {DBT_BIN} build --select tag:forecast source:ml",
+        env={**DBT_ENV, "DBT_TARGET_PATH": str(DBT_TARGETS["dbt_forecast"])},
+        append_env=True,
+        retries=0,
+    )
+
+    # ------------------------------------------------------------------ 4b'. 8 bài toán học máy khác (M1–M5, M7–M9)
+    ml_models = BashOperator(
+        task_id="ml_models",
+        bash_command="python /opt/airflow/scripts/ml_models.py --trino http://trino:8080 --tasks all",
+        env={"GOLD_SCHEMA": os.getenv("GOLD_SCHEMA", "dbt_dev_gold")},
+        append_env=True,
+        execution_timeout=timedelta(minutes=40),
+    )
+
+    # ------------------------------------------------------------------ 4c. xuất Parquet cho Power BI
+    export_powerbi = BashOperator(
+        task_id="export_powerbi",
+        bash_command="python /opt/airflow/scripts/export_powerbi.py --trino http://trino:8080 "
+                     "--out /opt/airflow/exports/gold",
+        env={"GOLD_SCHEMA": os.getenv("GOLD_SCHEMA", "dbt_dev_gold")},
+        append_env=True,
     )
 
     # ------------------------------------------------------------------ 5. số đo vận hành
@@ -225,13 +269,15 @@ def lakehouse_pipeline():
             run_trino(f"DELETE FROM lakehouse.ops.pipeline_task_runs WHERE run_id = {sql_str(run_id)}")
             run_trino("INSERT INTO lakehouse.ops.pipeline_task_runs VALUES " + ", ".join(rows))
 
-        # (b) kết quả từng nút dbt (model / test / seed) từ target/run_results.json
+        # (b) kết quả từng nút dbt (model / test / seed) từ run_results.json của 2 lần gọi dbt
         dbt_summary = {}
-        rr = DBT_RUN_DIR / "target" / "run_results.json"
-        if rr.exists() and dag_run.get_task_instance("dbt_build").state in ("success", "failed"):
-            results = json.loads(rr.read_text(encoding="utf-8"))["results"]
-            vals = []
-            for r in results:
+        vals = []
+        for dbt_task, target in DBT_TARGETS.items():
+            rr = target / "run_results.json"
+            ti_dbt = dag_run.get_task_instance(dbt_task)
+            if not rr.exists() or ti_dbt is None or ti_dbt.state not in ("success", "failed"):
+                continue
+            for r in json.loads(rr.read_text(encoding="utf-8"))["results"]:
                 uid = r["unique_id"]
                 rtype = uid.split(".", 1)[0]
                 aff = (r.get("adapter_response") or {}).get("rows_affected")
@@ -239,6 +285,7 @@ def lakehouse_pipeline():
                             f"{float(r.get('execution_time') or 0)}, {int(r.get('failures') or 0)}, "
                             f"{'NULL' if aff is None else int(aff)}, current_timestamp)")
                 dbt_summary[r["status"]] = dbt_summary.get(r["status"], 0) + 1
+        if vals:
             run_trino(f"DELETE FROM lakehouse.ops.dbt_node_results WHERE run_id = {sql_str(run_id)}")
             for i in range(0, len(vals), 200):
                 run_trino("INSERT INTO lakehouse.ops.dbt_node_results VALUES " + ", ".join(vals[i:i + 200]))
@@ -287,9 +334,10 @@ def lakehouse_pipeline():
     shp = silver_shopee()
     bronze_done >> cat >> orders >> inv >> shp >> dbt_build
 
+    dbt_build >> ml_forecast >> dbt_forecast >> ml_models >> export_powerbi
+
     stats = record_run_stats()
-    dbt_build >> stats
-    dbt_build >> build_dashboard
+    export_powerbi >> stats
     stats >> build_dashboard
 
 

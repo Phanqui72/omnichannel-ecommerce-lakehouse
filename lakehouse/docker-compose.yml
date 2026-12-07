@@ -26,6 +26,7 @@ x-airflow-env: &airflow-env
   DBT_TRINO_PORT: "8080"
   DBT_PROFILES_DIR: /opt/airflow/dbt
   SPARK_CONTAINER: spark-master
+  GOLD_SCHEMA: dbt_dev_gold                       # schema Gold mà ml_forecast / export_powerbi đọc
 
 x-airflow-common: &airflow-common
   # Image tự build: Airflow + dbt-trino (venv riêng) + docker SDK — xem docker/airflow/Dockerfile
@@ -44,8 +45,9 @@ x-airflow-common: &airflow-common
     - ./airflow/plugins:/opt/airflow/plugins
     - ./dbt:/opt/airflow/dbt                       # dbt project (dbt build chạy trong Airflow)
     - ./pipelines:/opt/airflow/pipelines:ro        # replay_landing.py
-    - ./scripts:/opt/airflow/scripts:ro            # build_dashboard.py
+    - ./scripts:/opt/airflow/scripts:ro            # build_dashboard.py, ml_forecast.py, export_powerbi.py
     - ./dashboard:/opt/airflow/dashboard           # dashboard/index.html sinh ra sau mỗi lần chạy
+    - ./exports:/opt/airflow/exports               # exports/gold/*.parquet cho Power BI (task export_powerbi)
     - ../dataset:/opt/airflow/dataset:ro           # thư mục dataset cạnh lakehouse (nguồn cho landing)
     - /var/run/docker.sock:/var/run/docker.sock    # để gọi spark-submit trong container spark-master
 
@@ -289,8 +291,21 @@ services:
       - ./dbt:/usr/app/dbt
     ports:
       - "${DBT_DOCS_PORT}:8080"
-  
-  
+
+  # ---------------------------------------------------------------- nghiên cứu học máy (ml/research)
+  # Bật: start_research.bat (hoặc docker compose --profile research up -d --build research)
+  # Mở: http://localhost:8888/?token=tlcn  — hoặc Google Colab → Connect → "Connect to a local runtime" → dán URL đó.
+  research:
+    build:
+      context: ./docker/research
+    image: tlcn/research:py311
+    container_name: research
+    profiles: ["research"]
+    ports:
+      - "127.0.0.1:8888:8888"            # chỉ máy này truy cập được
+    volumes:
+      - ./:/work                         # cả thư mục lakehouse: đọc exports/ml_features, ghi ml/research/outputs
+    mem_limit: 6g
 
 volumes:
   minio_data:

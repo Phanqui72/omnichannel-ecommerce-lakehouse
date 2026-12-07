@@ -1,0 +1,208 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.5.0/schema.json",
+  "name": "e1074e70369d53759f62",
+  "position": {
+    "x": 16,
+    "y": 846,
+    "z": 18000,
+    "height": 290,
+    "width": 1248,
+    "tabOrder": 18000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_order_issues"
+                    }
+                  },
+                  "Property": "order_id"
+                }
+              },
+              "queryRef": "fct_order_issues.order_id",
+              "nativeQueryRef": "Mã đơn",
+              "displayName": "Mã đơn"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_order_issues"
+                    }
+                  },
+                  "Property": "created_date"
+                }
+              },
+              "queryRef": "fct_order_issues.created_date",
+              "nativeQueryRef": "Ngày tạo",
+              "displayName": "Ngày tạo"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_order_issues"
+                    }
+                  },
+                  "Property": "shop_code"
+                }
+              },
+              "queryRef": "fct_order_issues.shop_code",
+              "nativeQueryRef": "Shop",
+              "displayName": "Shop"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_order_issues"
+                    }
+                  },
+                  "Property": "status_name"
+                }
+              },
+              "queryRef": "fct_order_issues.status_name",
+              "nativeQueryRef": "Trạng thái Nhanh",
+              "displayName": "Trạng thái Nhanh"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_order_issues"
+                    }
+                  },
+                  "Property": "issue_name"
+                }
+              },
+              "queryRef": "fct_order_issues.issue_name",
+              "nativeQueryRef": "Lỗi",
+              "displayName": "Lỗi"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_order_issues"
+                    }
+                  },
+                  "Property": "Mức độ"
+                }
+              },
+              "queryRef": "fct_order_issues.Mức độ",
+              "nativeQueryRef": "Mức độ"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_order_issues"
+                    }
+                  },
+                  "Property": "detail"
+                }
+              },
+              "queryRef": "fct_order_issues.detail",
+              "nativeQueryRef": "Chi tiết",
+              "displayName": "Chi tiết"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_order_issues"
+                    }
+                  },
+                  "Property": "days_since_created"
+                }
+              },
+              "queryRef": "fct_order_issues.days_since_created",
+              "nativeQueryRef": "Số ngày",
+              "displayName": "Số ngày"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Đơn lỗi / lệch số liệu'"
+                }
+              }
+            },
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#FFFFFF'"
+                    }
+                  }
+                }
+              }
+            },
+            "background": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#0369A1'"
+                    }
+                  }
+                }
+              }
+            },
+            "bold": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "10D"
+                }
+              }
+            },
+            "alignment": {
+              "expr": {
+                "Literal": {
+                  "Value": "'left'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

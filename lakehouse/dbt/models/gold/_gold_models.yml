@@ -79,6 +79,14 @@ models:
       - name: created_date
         data_tests:
           - relationships: {to: "ref('dim_date')", field: date_day}
+      - name: payment_method
+        description: "cod (thu hộ toàn bộ) / tra_truoc (đã trả trước, COD = 0) / ket_hop (cọc + COD) / khong_ro"
+        data_tests:
+          - accepted_values: {values: [cod, tra_truoc, ket_hop, khong_ro]}
+      - name: ship_region
+        description: "Miền giao tới (seed_province_region). khong_ro = đơn không có tỉnh (vd đơn tại quầy)."
+        data_tests:
+          - accepted_values: {values: [bac, trung, nam, khong_ro]}
 
   - name: fct_inventory_daily
     description: "1 dòng / ngày × SKU × kho."
@@ -130,3 +138,160 @@ models:
     data_tests:
       - unique_combination_of_columns:
           combination: [report_month, shop_code, item_id]
+
+  # ===================================================================== BÁO CÁO POWER BI (giai đoạn 8)
+  # Bảng phục vụ 10 trang Power BI — giải thích: docs/DBT_GOLD_BAO_CAO.md
+  - name: dim_shopee_item
+    description: "Listing Shopee × shop, SKU chính của listing (để gắn quảng cáo / phễu / đánh giá vào sản phẩm)."
+    columns:
+      - name: item_key
+        data_tests: [not_null, unique]
+
+  - name: dim_product_current
+    description: "Sản phẩm hiện tại + trạng thái kinh doanh (sắp bán / mới ra mắt / đang bán / ngừng), lỗi, thay đổi."
+    columns:
+      - name: product_id
+        data_tests: [not_null, unique]
+      - name: launch_status
+        data_tests:
+          - accepted_values: {values: [noi_bo, qua_tang, ngung_kinh_doanh, sap_ban, moi_ra_mat, dang_ban]}
+
+  - name: fct_inventory_movements
+    description: "Dòng phiếu kho (chưa xoá) + nhóm phiếu theo cách gọi vận hành."
+    columns:
+      - name: bill_line_id
+        data_tests: [not_null, unique]
+      - name: bill_doc_group
+        data_tests:
+          - accepted_values: {values: [ban_hang, nhap_hoan, chuyen_kho, nhap_ncc, xuat_huy]}
+
+  - name: fct_purchase_orders
+    description: "Đơn đặt nhà cung cấp × SKU: lead time kế hoạch / thực tế, trễ, quá hạn."
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [po_id, sku_code]
+
+  - name: fct_shopee_ads_daily
+    description: "Quảng cáo Shopee: chiến dịch × ngày, gắn listing và sản phẩm chính."
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [campaign_id, ads_date]
+
+  - name: fct_shopee_listing_daily
+    description: "Phễu listing Shopee theo ngày."
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [shop_code, item_id, perf_date]
+    columns:
+      - name: item_key
+        data_tests:
+          - relationships: {to: "ref('dim_shopee_item')", field: item_key}
+
+  - name: fct_reviews
+    description: "Đánh giá Shopee gắn SKU và đơn Nhanh; is_bad = 1–3 sao."
+    columns:
+      - name: comment_id
+        data_tests: [not_null, unique]
+
+  - name: fct_order_issues
+    description: "Đơn lỗi: đơn mà Nhanh ghi sai / chưa cập nhật (kẹt trạng thái, đã giao chưa cập nhật, ...)."
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [order_id, issue_code]
+    columns:
+      - name: severity
+        data_tests:
+          - accepted_values: {values: [loi, canh_bao, da_xu_ly]}
+
+  - name: fct_product_issues
+    description: "Sản phẩm lỗi: khai báo thiếu / sai thông tin (mã SKU, giá, nhóm, lead time, ...)."
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [product_id, issue_code]
+
+  - name: fct_product_changes
+    description: "Lịch sử thay đổi thông tin sản phẩm (từ SCD2 dim_product)."
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [product_id, version_no]
+      - expression_is_true:
+          name: product_changes__has_changed_field
+          expression: "changed_field_count >= 1"
+
+  - name: fct_demand_daily
+    description: "SKU thường × ngày: nhu cầu (quy ước doanh nghiệp), SL đặt / giao, doanh thu, tồn cuối ngày, hết hàng."
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [product_id, date_day]
+      - expression_is_true:
+          name: demand_daily__units_consistent
+          expression: "demand_units >= placed_units and placed_units >= net_units and demand_units >= demand_units_via_combo"
+
+  - name: mart_product_lifecycle_monthly
+    description: "Vòng đời SKU theo tháng: nhu cầu / ngày, tăng trưởng 3 tháng, giai đoạn, đánh giá, quảng cáo."
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [product_id, report_month]
+    columns:
+      - name: lifecycle_stage
+        data_tests:
+          - accepted_values: {values: [chua_ban, gioi_thieu, tang_truong, bao_hoa, suy_giam, ngung_ban]}
+
+  # ---- tag forecast: chạy SAU scripts/ml_forecast.py (dbt build --select tag:forecast)
+  - name: mart_forecast_accuracy
+    description: "Độ chính xác 3 phương pháp dự báo trên backtest (WAPE ngày / 30 ngày, bias, tỉ lệ thắng)."
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [method, category_name]
+
+  - name: mart_inventory_projection_daily
+    description: "Dự phóng tồn SKU × phương pháp × ngày (60 ngày), có / không tính hàng đang về."
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [product_id, method, forecast_date]
+
+  - name: mart_inventory_projection
+    description: "SKU × phương pháp: K01–K14 (còn bán bao lâu, ngày hết, thiếu trước khi hàng về, nên đặt bao nhiêu)."
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [product_id, method]
+    columns:
+      - name: alert
+        data_tests:
+          - accepted_values: {values: [khong_ban, het_hang, dat_hang_ngay, sap_dat_hang, ton_nhieu, on_dinh]}
+
+  - name: mart_product_scorecard
+    description: "SKU: hiệu quả 90 ngày + vòng đời + tồn dự phóng → đề xuất nhập thêm / duy trì / theo dõi / ngừng bán."
+    columns:
+      - name: product_id
+        data_tests: [not_null, unique]
+      - name: recommendation
+        data_tests:
+          - accepted_values: {values: [xa_hang, da_ngung, qua_tang, ngung_ban, nhap_them, theo_doi, duy_tri]}
+
+  # ===================================================================== KHÁCH HÀNG / LÃI LỖ (giai đoạn 9)
+  - name: mart_customer_rfm
+    description: "1 dòng / khách: RFM (điểm 1–5) và phân khúc. Khoá khách là mã băm, Power BI chỉ nhận customer_no."
+    columns:
+      - name: customer_key
+        data_tests: [not_null, unique]
+      - name: customer_no
+        data_tests: [not_null, unique]
+      - name: segment
+        data_tests:
+          - accepted_values: {values: [vip, trung_thanh, tiem_nang, moi, can_cham_soc, nguy_co_mat, ngu_dong, da_mat]}
+
+  - name: mart_customer_cohort_monthly
+    description: "Giữ chân khách theo tháng mua đầu × kênh mua đầu × số tháng sau."
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [cohort_month, first_channel_code, months_since]
+      - expression_is_true:
+          name: cohort__active_le_size
+          expression: "active_customers <= cohort_customers and months_since >= 0"
+
+  - name: mart_pnl_steps
+    description: "Lãi lỗ theo bước (waterfall): tháng × kênh × shop × bước; tổng các bước = lãi đóng góp."
+    data_tests:
+      - unique_combination_of_columns:
+          combination: [report_month, channel_code, shop_code, step_order]

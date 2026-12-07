@@ -1,0 +1,37 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.5.0/schema.json",
+  "name": "8c80c3bc156e50ebaa3f",
+  "position": {
+    "x": 16,
+    "y": 930,
+    "z": 9000,
+    "height": 110,
+    "width": 1248,
+    "tabOrder": 9000
+  },
+  "visual": {
+    "visualType": "textbox",
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "Đọc chỉ số: PR-AUC / ROC-AUC (phân loại, cao = tốt; PR-AUC hợp với lớp hiếm như đơn huỷ) · Lift top 10% = 10% điểm cao nhất có tỉ lệ thật gấp bao nhiêu lần trung bình · Silhouette (phân cụm, -1…1, cao = cụm tách bạch) · F1 (phân loại văn bản) · Confidence kiểm tra (luật mua kèm còn đúng ở giai đoạn sau) · WAPE (dự báo, thấp = tốt) · R² (hồi quy). Bất thường (M7) không có nhãn đúng / sai → đánh giá bằng tỉ lệ bắt được ngày đôi (sự kiện đã biết).",
+                    "textStyle": {
+                      "fontSize": "9pt",
+                      "color": "#5b6670"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

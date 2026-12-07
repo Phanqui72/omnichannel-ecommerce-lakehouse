@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Chạy scripts/runml ở chế độ nền (đóng tab Exec vẫn chạy tiếp). Theo dõi: exports/mllogs/run.log
+mkdir -p /opt/airflow/exports/mllogs
+nohup bash /opt/airflow/scripts/runml > /opt/airflow/exports/mllogs/run.log 2>&1 &
+echo "Đã chạy nền, xem exports/mllogs/run.log"

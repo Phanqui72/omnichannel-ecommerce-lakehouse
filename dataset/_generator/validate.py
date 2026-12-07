@@ -90,6 +90,62 @@ for r in rows("shopee", "product_performance"):
     pp_ids.add(r["data"]["id"])
 check("product_performance.id có trong listing map", pp_ids <= items, f"{len(pp_ids)} listing")
 
+print("Đối soát tồn kho (bỏ phiếu đã xoá)...")
+deleted_lines = {r["data"]["id"] for r in rows("nhanh", "inventory_bills_deleted")}
+bill_ids = set()
+net = collections.defaultdict(float)
+for r in rows("nhanh", "inventory_bills"):
+    b = r["data"]
+    bill_ids.add(b["id"])
+    if b["id"] in deleted_lines:
+        continue
+    net[(b["depot"]["id"], b["product"]["id"])] += b["quantity"] if b["type"] == 1 else -b["quantity"]
+check("Phiếu xoá trỏ đúng dòng phiếu kho", deleted_lines <= bill_ids, f"{len(deleted_lines):,} dòng phiếu xoá")
+inv_days = sorted(glob.glob(os.path.join(root, "source=nhanh", "entity=inventory", "dt=*")))
+last_inv = inv_days[-1].split("dt=")[-1]
+bad_rec, neg, depots_seen = 0, 0, set()
+for r in rows("nhanh", "inventory", last_inv):
+    d = r["data"]
+    for dp in d["inventory"]["depots"]:
+        depots_seen.add(dp["id"])
+        if dp["remain"] < 0 or dp["available"] < 0:
+            neg += 1
+        if abs(dp["remain"] - round(net.get((dp["id"], d["productId"]), 0))) > 0 and (dp["remain"] or net.get((dp["id"], d["productId"]))):
+            bad_rec += 1
+check("Tồn cuối kỳ = tổng nhập − tổng xuất (từng kho × SP)", bad_rec == 0, f"{bad_rec} lệch")
+print(f"  INFO Tồn âm (Nhanh cho phép bán âm, đơn Admin không chặn tồn) — {neg} ô kho × SP; Silver nên gắn cờ")
+check("Có kho Vận hành 300001 trong tồn kho", 300001 in depots_seen)
+ops_orders = [o for o in last.values() if o["info"]["depotId"] == 300001]
+check("Đơn sỉ xuất từ kho Vận hành", len(ops_orders) > 0 and all(o["channel"]["saleChannel"] == 1 for o in ops_orders), f"{len(ops_orders):,} đơn")
+dels = [r["data"] for r in rows("nhanh", "orders_deleted")]
+check("Nhật ký xoá đơn trỏ đúng đơn", all(x["id"] in last for x in dels), f"{len(dels)} đơn xoá")
+
+print("Đọc manual bổ sung + quảng cáo...")
+gifts = [r["data"] for r in rows("manual", "gift_list")]
+check("gift_list trỏ đúng SKU", all(g["sku_code"] in prod_codes for g in gifts), f"{len({g['sku_code'] for g in gifts})} SKU quà")
+gift_ids = {g["product_id"] for g in gifts}
+gl = [p for o in last.values() for p in o["products"] if p["id"] in gift_ids and p["price"] > 0]
+check("Dòng quà tự động có giá > 0 trên Nhanh (mô phỏng lỗi tính quà là doanh thu)", len(gl) > 0, f"{len(gl):,} dòng")
+lt = [r["data"] for r in rows("manual", "lead_time")]
+check("lead_time trỏ đúng SKU", all(x["sku_code"] in prod_codes for x in lt))
+po = [r["data"] for r in rows("manual", "purchase_orders")]
+check("purchase_orders trỏ đúng SKU", all(x["sku_code"] in prod_codes for x in po), f"{len({x['po_id'] for x in po}):,} PO")
+ads = collections.defaultdict(lambda: [0, 0])
+n_ads = 0
+for r in rows("shopee", "ads_campaign_daily"):
+    d = r["data"]
+    n_ads += 1
+    if d["item_id"] is not None and d["item_id"] not in items:
+        check("ads item_id có trong listing map", False, str(d["item_id"]))
+    k = (r["_batch_id"], d["shop_id"], d["date"])
+    ads[k][0] += d["expense"]
+bad_sum = 0
+for r in rows("shopee", "ads_daily_summary"):
+    d = r["data"]
+    if ads.get((r["_batch_id"], d["shop_id"], d["date"]), [0])[0] != d["expense"]:
+        bad_sum += 1
+check("Tổng chi phí chiến dịch = ads_daily_summary (từng batch × shop × ngày)", bad_sum == 0, f"{n_ads:,} dòng chiến dịch, {bad_sum} lệch")
+
 if sample:
     print("Kiểm tra không lộ dữ liệu giao dịch thật...")
     real_oid, real_sn, real_shop, real_item, real_comment = set(), set(), set(), set(), set()

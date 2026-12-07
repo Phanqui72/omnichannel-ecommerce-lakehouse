@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Chạy toàn bộ phần học máy (không cần chạy lại cả DAG): dự báo 6 phương pháp (M6) → dbt forecast → 8 bài toán
+# M1–M5, M7–M9 → xuất Parquet cho Power BI. Log ở exports/mllogs/. Chạy nền: bash runmlbg
+LOG=/opt/airflow/exports/mllogs
+mkdir -p "$LOG"
+export GOLD_SCHEMA=${GOLD_SCHEMA:-dbt_dev_gold}
+cd /opt/airflow/dbt
+echo "== ml_forecast $(date)"
+python /opt/airflow/scripts/ml_forecast.py --trino http://trino:8080 > "$LOG/ml_forecast.log" 2>&1 || echo "ml_forecast LỖI"
+echo "== dbt forecast $(date)"
+DBT_TARGET_PATH=/tmp/dbt_f DBT_LOG_PATH=/tmp/dbt_f /home/airflow/dbt-venv/bin/dbt build --select tag:forecast source:ml \
+  > "$LOG/dbt_forecast.log" 2>&1 || echo "dbt forecast LỖI"
+echo "== ml_models $(date)"
+python /opt/airflow/scripts/ml_models.py --trino http://trino:8080 --tasks "${ML_TASKS:-all}" \
+  --save-features /opt/airflow/exports/ml_features > "$LOG/ml_models.log" 2>&1 || echo "ml_models có bài toán LỖI"
+echo "== export $(date)"
+python /opt/airflow/scripts/export_powerbi.py --trino http://trino:8080 --out /opt/airflow/exports/gold > "$LOG/export.log" 2>&1
+echo "XONG $(date)"

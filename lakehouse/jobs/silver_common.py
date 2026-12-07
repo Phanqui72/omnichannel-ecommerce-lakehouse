@@ -70,17 +70,38 @@ def ensure_namespace(spark):
     spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {SILVER}")
 
 
-def replace_table(df: DataFrame, table: str, partition_by=None) -> int:
+def cluster_by(df: DataFrame, cols, num_partitions: int = 8) -> DataFrame:
+    """
+    Gom dữ liệu để mỗi task chỉ mở 1 file Parquet tại một thời điểm (tránh OutOfMemory khi bảng có rất nhiều partition):
+    chia theo cột partition rồi sắp xếp trong từng task → các dòng cùng partition nằm liền nhau.
+    Dùng kèm WRITE_CLUSTERED_PROPS (tắt shuffle của Iceberg để không phá thứ tự) và option fanout-enabled=false.
+    """
+    return df.repartition(num_partitions, *cols).sortWithinPartitions(*cols)
+
+
+# Đi kèm cluster_by: Iceberg không tự shuffle lại; writer ghi lần lượt từng partition thay vì mở song song (fanout)
+WRITE_CLUSTERED_PROPS = {"write.distribution-mode": "none", "write.spark.fanout.enabled": "false"}
+
+
+def replace_table(df: DataFrame, table: str, partition_by=None, clustered=None) -> int:
     """
     Ghi lại TOÀN BỘ bảng (CREATE OR REPLACE): dùng cho bảng nhỏ/vừa, tính lại từ Bronze mỗi lần chạy.
     Atomic: người đọc thấy bản cũ cho tới khi bản mới commit xong; lịch sử snapshot cũ vẫn còn (time travel).
+    clustered: danh sách cột partition (vd ["snapshot_date"]) cho bảng có rất nhiều partition → xem cluster_by.
     Trả về số dòng đã ghi.
     """
-    df = df.withColumn("_silver_loaded_at", F.current_timestamp()).persist()
+    df = df.withColumn("_silver_loaded_at", F.current_timestamp())
+    props = dict(TABLE_PROPS)
+    if clustered:
+        df = cluster_by(df, clustered)
+        props.update(WRITE_CLUSTERED_PROPS)
+    df = df.persist()
     n = df.count()
     w = df.writeTo(table).using("iceberg")
-    for k, v in TABLE_PROPS.items():
+    for k, v in props.items():
         w = w.tableProperty(k, v)
+    if clustered:
+        w = w.option("fanout-enabled", "false")
     if partition_by is not None:
         w = w.partitionedBy(*partition_by)
     with_retry(f"ghi {table}", w.createOrReplace)

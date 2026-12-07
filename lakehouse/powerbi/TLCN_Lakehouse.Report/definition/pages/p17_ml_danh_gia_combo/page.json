@@ -1,0 +1,8 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.0.0/schema.json",
+  "name": "p17_ml_danh_gia_combo",
+  "displayName": "17. Học máy: đánh giá & combo",
+  "displayOption": "FitToWidth",
+  "height": 1600,
+  "width": 1280
+}

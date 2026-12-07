@@ -1,6 +1,6 @@
 # Airflow — DAG `lakehouse_pipeline` (giai đoạn 6) và dashboard (giai đoạn 7)
 
-Cập nhật: 03/12/2026.
+Cập nhật: 07/12/2026 (thêm dự báo nhu cầu và xuất Parquet cho Power BI — giai đoạn 8).
 
 ## 1. Mục tiêu
 
@@ -9,7 +9,10 @@ Chạy **toàn bộ** pipeline bằng một DAG duy nhất, theo đúng thứ t�
 ```
 check_infra ─► resolve_window ─► landing_replay* ─► list_entities ─► bronze ×21 (lần lượt)
    ─► silver_catalog ─► silver_orders ─► silver_inventory ─► silver_shopee
-   ─► dbt_build (4 seed + 150 test Silver/seed + 5 int_* + 13 Gold + 74 test)
+   ─► dbt_build (seed + test Silver/seed + int_* + Gold, TRỪ tag forecast)
+   ─► ml_forecast (scripts/ml_forecast.py: tb10 / tv10 / Gradient Boosting + backtest → lakehouse.ml.*)
+   ─► dbt_forecast (dbt build --select tag:forecast source:ml: dự phóng tồn, độ chính xác, đề xuất SP)
+   ─► export_powerbi (scripts/export_powerbi.py → exports/gold/*.parquet)
    ─► record_run_stats (luôn chạy) ─► build_dashboard
 * chỉ chạy khi reload_landing = true, nếu không thì được đánh dấu skipped
 ```
@@ -23,6 +26,8 @@ check_infra ─► resolve_window ─► landing_replay* ─► list_entities �
 | `airflow/dags/lakehouse_pipeline.py` | DAG chính |
 | `airflow/dags/lakehouse_common.py` | `run_in_container()` (chạy `spark-submit` trong `spark-master`, lọc log INFO/WARN, báo lỗi theo mã thoát), `run_trino()`, `sql_str()` |
 | `scripts/build_dashboard.py` | Sinh `dashboard/index.html` từ các mart Gold (mục 6) |
+| `scripts/ml_forecast.py` | Dự báo nhu cầu 3 phương pháp + backtest → `lakehouse.ml.*` (docs/DU_BAO_NHU_CAU.md) |
+| `scripts/export_powerbi.py` | Xuất Gold → `exports/gold/*.parquet` cho Power BI (docs/POWERBI.md) |
 | `dashboard/` | Nơi chứa dashboard sinh ra (file `.html` không commit, xem `.gitignore`) |
 
 ## 3. Thiết kế
@@ -34,6 +39,8 @@ check_infra ─► resolve_window ─► landing_replay* ─► list_entities �
 | Các job Spark chạy **lần lượt** (`max_active_tis_per_dagrun=1` cho Bronze) | Cụm chỉ có 1 worker (2 core, 3 GB); chạy song song sẽ hết RAM như đã gặp ở giai đoạn Bronze |
 | Hai chế độ `incremental` / `full` | Hằng ngày chỉ cần nạp lại vài ngày cuối; `full` dùng khi đổi logic hoặc nạp lại dữ liệu |
 | `dbt_build` không thử lại (`retries=0`) | Test lỗi là lỗi dữ liệu, chạy lại cũng không khác |
+| dbt chạy 2 lần: `dbt_build` (trừ `tag:forecast`, `source:ml`) và `dbt_forecast` | Các mart dự báo đọc bảng `lakehouse.ml.*` do `ml_forecast` ghi, nên phải chạy SAU bước dự báo. Mỗi lần dùng thư mục target riêng (`target`, `target_forecast`) để `record_run_stats` đọc đủ `run_results.json` của cả hai |
+| Dự báo chạy bằng Python (scikit-learn) trong Airflow, không dùng Spark MLlib | Dữ liệu SKU × ngày chỉ ~180 nghìn dòng; pandas + scikit-learn học ~1 triệu dòng đặc trưng trong < 1 phút, đơn giản hơn và không phải cài numpy vào image Spark |
 | `record_run_stats` có `trigger_rule="all_done"` | Lần chạy **lỗi** vẫn được ghi số đo, để biết lỗi ở bước nào và sau bao lâu |
 | Docker socket được mount vào Airflow | ⚠ Airflow có quyền điều khiển Docker trên máy. Chấp nhận được cho môi trường học tập chạy cục bộ; môi trường thật nên dùng `SparkSubmitOperator` tới cụm Spark riêng hoặc Kubernetes |
 
@@ -49,6 +56,19 @@ Trên Airflow UI (http://localhost:8088) → DAG `lakehouse_pipeline` → **Trig
 | `end_date` | trống | Ngày dữ liệu cuối; trống = ngày cuối của dataset (`_reference/summary.json`) |
 
 Lịch: `0 6 * * *` (6 giờ sáng mỗi ngày). DAG mới tạo ở trạng thái **tạm dừng**; bật công tắc trên UI nếu muốn chạy theo lịch.
+
+## 4b. Task học máy (giai đoạn 8–10)
+
+`dbt_build → ml_forecast → dbt_forecast → ml_models → export_powerbi → record_run_stats → build_dashboard`
+
+- **`ml_forecast`** (`scripts/ml_forecast.py`): M6, dự báo nhu cầu 6 phương pháp + backtest, khoảng 4–5 phút.
+- **`ml_models`** (`scripts/ml_models.py --tasks all`): 8 bài toán M1–M5, M7–M9, khoảng 2 phút. Một bài toán lỗi không làm dừng các bài toán khác, nhưng task báo lỗi ở cuối.
+- **Chạy riêng phần học máy** (không cần chạy lại Bronze / Silver), trong tab Exec của container `airflow-scheduler`, thư mục `/opt/airflow/scripts`:
+  - `bash runmlbg`: chạy nền toàn bộ;
+  - `bash runmlnext`: chạy các bài toán ghi trong `exports/mllogs/tasks.txt`.
+  - Tên script không có dấu chấm / gạch dưới vì tab Exec của Docker Desktop gõ ký tự đặc biệt qua clipboard, dễ lỗi.
+
+Chi tiết: `docs/ML_MO_HINH.md`.
 
 ## 5. Số đo vận hành (`lakehouse.ops.*`)
 
@@ -117,6 +137,8 @@ Sau đó trên Airflow UI: bật (unpause) DAG `lakehouse_pipeline` → **Trigge
 |---|---|
 | `PermissionError ... docker.sock` ở task `check_infra` | Thêm `group_add: ["0"]` hoặc tạm thời `user: "0:0"` cho 3 service Airflow. Docker Desktop trên Windows thường không gặp lỗi này |
 | `dbt_build` lỗi `Permission denied: '/opt/airflow/dbt/logs/dbt.log'` (đã gặp ở lần chạy đầu) | Thư mục `dbt/logs`, `dbt/target` do container dbt (user root) tạo khi chạy tay, nên user `airflow` không ghi được. Đã sửa: khi chạy từ Airflow, dbt ghi vào `airflow/logs/dbt/` (biến `DBT_TARGET_PATH`, `DBT_LOG_PATH`) |
+| `ml_forecast` lỗi `ModuleNotFoundError: sklearn` / `export_powerbi` lỗi `No module named pyarrow` | Image Airflow cũ → `docker compose build airflow-scheduler airflow-webserver airflow-init` rồi `docker compose up -d` (docs/POWERBI.md mục 6) |
+| `dbt_forecast` lỗi `Table 'lakehouse.ml.demand_forecast' does not exist` | `ml_forecast` chưa chạy thành công lần nào — xem log task `ml_forecast` |
 | `dbt: command not found` / `No such file .../dbt-venv` | Container còn dùng image cũ → `docker compose build airflow-scheduler` rồi `docker compose up -d` |
 | Task Bronze / Silver lỗi `OutOfMemoryError` | Xem log task; chạy lại task đó (nút Clear). Cụm Spark chỉ có 3 GB |
 | `landing_replay` lỗi không thấy dataset | Kiểm tra thư mục `D:\TLCN\dataset` (mount `../dataset` tính từ thư mục `lakehouse`) |

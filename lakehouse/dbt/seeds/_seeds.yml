@@ -88,3 +88,22 @@ seeds:
       - expression_is_true:
           name: seed_cost__rate_range
           expression: "rate_pct between 0 and 100 and amount_per_order >= 0"
+
+  - name: seed_province_region
+    description: >
+      34 tỉnh / thành (sau sáp nhập 07/2025) → miền (bac / trung / nam) và cờ thành phố trực thuộc TW (is_metro).
+      province_name khớp đúng phần cuối của shippingAddress.location trong đơn Nhanh (Silver: ship_province).
+      province_short khớp city_name của kho (stg_nhanh__depots) → biết đơn giao nội tỉnh / nội miền.
+      Lâm Đồng, Đắk Lắk, Gia Lai xếp miền Trung (Tây Nguyên gộp vào Trung) — quy ước, ghi rõ trong báo cáo.
+    config:
+      column_types:
+        is_metro: boolean
+    columns:
+      - name: province_name
+        data_tests: [not_null, unique]
+      - name: province_short
+        data_tests: [not_null, unique]
+      - name: region_code
+        data_tests:
+          - not_null
+          - accepted_values: {values: [bac, trung, nam]}

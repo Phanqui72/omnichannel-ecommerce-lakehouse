@@ -1,0 +1,37 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.5.0/schema.json",
+  "name": "7212aacdf6c9514a966b",
+  "position": {
+    "x": 856,
+    "y": 1270,
+    "z": 14000,
+    "height": 86,
+    "width": 408,
+    "tabOrder": 14000
+  },
+  "visual": {
+    "visualType": "textbox",
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "β quan sát > 1 vì Shopee tự chi nhiều hơn vào ngày đông khách (chi phí phụ thuộc lưu lượng) → không phải nhân quả. Mô phỏng dùng β giới hạn 0,2–0,8; muốn chắc cần thử nghiệm A/B ngân sách.",
+                    "textStyle": {
+                      "fontSize": "9pt",
+                      "color": "#5b6670"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

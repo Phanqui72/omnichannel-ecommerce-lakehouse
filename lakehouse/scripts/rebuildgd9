@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Giai đoạn 9: dựng các mart khách hàng / lãi lỗ (kèm test) rồi xuất Parquet cho Power BI.
+set -e
+cd /opt/airflow/dbt
+DBT_TARGET_PATH=/tmp/dbt_t DBT_LOG_PATH=/tmp/dbt_t /home/airflow/dbt-venv/bin/dbt build \
+  --select mart_customer_rfm+ mart_pnl_steps+ --exclude tag:forecast 2>&1 | grep -E "OK|PASS|WARN|ERROR|FAIL|Done|Completed" | tail -25
+GOLD_SCHEMA=${GOLD_SCHEMA:-dbt_dev_gold} python /opt/airflow/scripts/export_powerbi.py \
+  --trino http://trino:8080 --out /opt/airflow/exports/gold 2>&1 | tail -14
+echo XONG

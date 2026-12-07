@@ -28,3 +28,15 @@ Thumbs.db
 
 # Dashboard sinh tự động (scripts/build_dashboard.py)
 dashboard/*.html
+
+# File Parquet xuất cho Power BI (scripts/export_powerbi.py) — sinh lại mỗi lần chạy DAG
+exports/gold/*
+!exports/gold/.gitkeep
+# Power BI: bộ nhớ đệm cục bộ của dự án .pbip
+powerbi/**/.pbi/localSettings.json
+powerbi/**/.pbi/cache.abf
+
+# log + đặc trưng học máy (có thể chứa nội dung đánh giá) — không commit
+exports/mllogs/
+exports/ml_features/
+

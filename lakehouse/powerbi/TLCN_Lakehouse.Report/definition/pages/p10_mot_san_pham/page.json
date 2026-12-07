@@ -1,0 +1,8 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.0.0/schema.json",
+  "name": "p10_mot_san_pham",
+  "displayName": "10. Theo dõi 1 sản phẩm",
+  "displayOption": "FitToWidth",
+  "height": 1300,
+  "width": 1280
+}

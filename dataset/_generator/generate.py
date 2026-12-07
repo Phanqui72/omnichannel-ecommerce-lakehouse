@@ -33,9 +33,16 @@ END = date.fromisoformat(args.end)
 NDAYS = (END - START).days + 1
 W = Writer(args.out, R)
 
-HCM, HN, FBS, RAW = 109169, 181215, 236619, 168523
-SALE_DEPOTS = [HCM, HN, FBS]
-ALL_DEPOTS = [FBS, RAW, HN, HCM]  # thứ tự như dữ liệu mẫu inventory
+HCM, HN, FBS, RAW, OPS = 109169, 181215, 236619, 168523, 300001
+SALE_DEPOTS = [HCM, HN, FBS, OPS]
+ALL_DEPOTS = [FBS, RAW, HN, HCM, OPS]  # thứ tự như dữ liệu mẫu inventory; OPS (kho sỉ) thêm cuối
+GIFT_START = date(2026, 5, 27)        # quà tặng tự động kèm đơn sàn, Nhanh ghi giá cho quà
+GIFT_PRICE = [(date(2026, 5, 27), 25900), (date(2026, 7, 1), 26900), (date(2026, 8, 15), 59000), (date(2026, 10, 1), 79900)]
+GIFT_A, GIFT_B = 40764250, 40764237   # 2 SKU quà trong danh sách quà tặng (gift_list)
+ADS_START = date(2026, 5, 19)         # Shopee chỉ cho lấy lùi quảng cáo ~6 tháng
+HIST_START = date(2026, 10, 27)       # từ ngày này products/combos chụp mỗi ngày (lịch sử cho SCD2)
+DELETE_LOG_START = date(2024, 10, 1)  # Nhanh lưu nhật ký xoá từ khoảng 10/2024
+CUR = {"day": None}                   # ngày đang mô phỏng (cho comp_of theo thời điểm)
 FBS_START = date(2025, 3, 1)
 TET = [date(2024, 2, 10), date(2025, 1, 29), date(2026, 2, 17), date(2027, 2, 6)]
 
@@ -44,18 +51,35 @@ M = CAT.build(args.sample)
 ITEMS, COMBOS = M["items"], M["combos"]
 BY_CODE = {d["code"]: d for d in ITEMS.values() if d["code"]}
 GIAO_BU = ITEMS.get(36218376)
+# Kho Vận hành (kho sỉ) — kho giả lập thêm, không có trong dữ liệu mẫu
+M["depots"].append({"id": OPS, "code": "TMR_VH", "name": "TMR Kho Vận Hành", "mobile": "[MASKED_mobile]",
+                    "location": {"cityId": 255, "cityName": "Hồ Chí Minh", "districtId": 361, "districtName": "Thành Phố Thủ Đức",
+                                 "wardId": 12525, "wardName": "Phường An Phú", "address": "Kho Vận Hành - KDC Sông Giồng"},
+                    "locationV2": {"cityId": 0, "wardId": 0, "address": "Kho Vận Hành - KDC Sông Giồng"}})
 DEPOT_INFO = {d["id"]: d for d in M["depots"]}
-DEPOT_CITY = {HCM: 255, FBS: 255, RAW: 255, HN: 254}
+DEPOT_CITY = {HCM: 255, FBS: 255, RAW: 255, HN: 254, OPS: 255}
 WARDS, WARDS_BY_CITY = build_geo(R)
 CITY_NAME = {c: n for c, n, _ in PROVINCES}
 CITY_IDS = [c for c, _, _ in PROVINCES]
 CITY_W = [w for _, _, w in PROVINCES]
 
 
-def comp_of(pid):
-    """Danh sách (component_id, qty) để trừ kho."""
+COMBO_CHANGES = {}  # pid -> (ngày đổi, thành phần mới); gán sau khi có ITEMS
+
+
+def combo_at(pid, day=None):
+    """Thành phần combo tại một ngày (combo có thể đổi thành phần theo thời gian)."""
+    day = day or CUR["day"]
+    ch = COMBO_CHANGES.get(pid)
+    if ch and day and day >= ch[0]:
+        return ch[1]
+    return COMBOS[pid]
+
+
+def comp_of(pid, day=None):
+    """Danh sách (component_id, qty) để trừ kho, theo thành phần combo tại thời điểm bán."""
     if pid in COMBOS:
-        return COMBOS[pid]
+        return combo_at(pid, day)
     return [(pid, 1)]
 
 
@@ -106,8 +130,35 @@ for d in ITEMS.values():
 # combo dùng giá vốn = tổng thành phần
 def combo_cost(pid):
     if pid in COMBOS:
-        return sum(ITEMS[c]["avgCost"] * q for c, q in COMBOS[pid])
+        return sum(ITEMS[c]["avgCost"] * q for c, q in combo_at(pid))
     return ITEMS[pid]["avgCost"]
+
+
+# 2 combo đổi thành phần từ 01/08/2026 (thay 1 SP con bằng SP cùng nhóm) -> phải tách combo theo thành phần LÚC BÁN
+_RC = random.Random(args.seed + 11)
+_cands = sorted(pid for pid, cs in COMBOS.items() if ITEMS[pid]["sellable"] and len(cs) >= 2)
+for _pid in _RC.sample(_cands, min(2, len(_cands))):
+    _cs = list(COMBOS[_pid])
+    _old = _cs[-1][0]
+    _alt = sorted(d["id"] for d in ITEMS.values() if d["sellable"] and d["id"] not in COMBOS and d["group"] == ITEMS[_old]["group"]
+                  and d["id"] not in [c for c, _ in _cs])
+    if _alt:
+        _cs[-1] = (_RC.choice(_alt), _cs[-1][1])
+        COMBO_CHANGES[_pid] = (date(2026, 8, 1), _cs)
+
+# lead time nhập hàng cố định theo SP (đa số 30–40 ngày, trải 5–65) -> dùng cho manual/lead_time và PO
+_RL = random.Random(args.seed + 12)
+for d in ITEMS.values():
+    if d["is_tmr"]:
+        d["lead"] = max(5, min(65, int(round(_RL.choices([_RL.uniform(30, 40), _RL.uniform(12, 29), _RL.uniform(41, 65), _RL.uniform(5, 11)],
+                                                            [0.62, 0.18, 0.15, 0.05])[0]))))
+    else:
+        d["lead"] = _RL.randint(7, 20)
+
+# đổi giá vài SP trong cửa sổ lịch sử ngày -> bảng products_history có thay đổi để làm SCD2
+for _pid in sorted(d["id"] for d in ITEMS.values() if d["sellable"] and d["is_tmr"] and d["retail"] > 0)[3:30:9]:
+    _p = PRICE_EVENTS[_pid][-1][1]
+    PRICE_EVENTS[_pid] = PRICE_EVENTS[_pid] + [(date(2026, 11, 3), CAT.round_price(_p * 1.08))]
 
 
 # ======================= KÊNH / SHOP =======================
@@ -243,7 +294,9 @@ class Inv:
 INV = Inv()
 EVENTS = defaultdict(list)   # day -> list of (sort_ts, kind, payload)
 BILL_ROWS = defaultdict(list)  # day -> list of bill line dicts
-SEQ = dict(order=300_000_000, oprod=210_000_000, bill=150_000_000, billline=420_000_000, req=5_200_000,
+PO_LOG = []                     # đơn đặt nhà sản xuất -> manual/purchase_orders
+DUP_BILLS = []                  # phiếu tạo nhầm rồi bị xoá -> nhanh/inventory_bills_deleted
+SEQ = dict(po=26_000, order=300_000_000, oprod=210_000_000, bill=150_000_000, billline=420_000_000, req=5_200_000,
            handover=1_100_000, tt=576_100_000_000_000_000, review=90_000_000_000, model=900_000_000_000)
 
 
@@ -255,6 +308,7 @@ def nxt(k, lo=1, hi=1):
 def add_bill(day, tstamp, btype, mode, depot, lines, order_id=0, req_id=0, related=0, desc=None):
     """lines: list (pid, qty, productPrice, discount)"""
     bill_id = nxt("bill", 1, 40)
+    out = []
     for pid, qty, price, disc in lines:
         p = ITEMS[pid]
         r = {
@@ -273,6 +327,8 @@ def add_bill(day, tstamp, btype, mode, depot, lines, order_id=0, req_id=0, relat
         if desc:
             r["description"] = desc
         BILL_ROWS[day].append(r)
+        out.append(r)
+    return out
 
 
 def receive_purchase(day, pid, qty, unit_cost):
@@ -291,8 +347,14 @@ def components_universe():
     s = set()
     for d in ITEMS.values():
         if d["sellable"]:
-            for c, _ in comp_of(d["id"]):
+            for c, _ in COMBOS.get(d["id"], [(d["id"], 1)]):
                 s.add(c)
+    for _pid, (_, cs) in COMBO_CHANGES.items():
+        for c, _ in cs:
+            s.add(c)
+    for d in ITEMS.values():          # quà tặng vẫn trừ kho -> phải có tồn
+        if d["is_gift"] and d["type"] == 1 and d["code"]:
+            s.add(d["id"])
     return sorted(s)
 
 
@@ -329,7 +391,10 @@ def weight_on(d, day, di, shop):
 # ======================= ĐƠN HÀNG =======================
 ORDERS = []
 STAFF = {HCM: [(3177470, "Trần Thu Hà"), (3228752, "Lê Minh Tâm"), (3301245, "Phạm Ngọc Hân")],
-         HN: [(3190033, "Nguyễn Văn Hùng"), (3311420, "Đỗ Thị Hoa")], FBS: [(0, None)], RAW: [(3177470, "Trần Thu Hà")]}
+         HN: [(3190033, "Nguyễn Văn Hùng"), (3311420, "Đỗ Thị Hoa")], FBS: [(0, None)], RAW: [(3177470, "Trần Thu Hà")],
+         OPS: [(3405518, "Bùi Văn Phát"), (3177470, "Trần Thu Hà")]}
+STUCK = {"n": 0}          # số đơn sỉ bị kẹt "Đang chuyển" (mô phỏng sai lệch đã biết)
+PARTIAL = []              # (ts, order, [(component, qty)]) trả hàng một phần nhưng đơn vẫn "Thành công"
 SALES = [(2793499, "Võ Thanh Trúc"), (3242016, "Ngô Gia Bảo"), (3032752, "Huỳnh Mỹ Linh"), (3649200, "Đặng Quốc Huy")]
 CARRIERS = {
     "spx": (29, "SPX Express"), "jt": (24, "JT Express"), "ghn": (5, "Giaohangnhanh"),
@@ -342,7 +407,7 @@ HANDOVER = {}
 def fee_rate(shop, day):
     t = (day - date(2024, 1, 1)).days / 365.25
     if shop.startswith("shopee"):
-        return min(0.40, 0.17 + 0.065 * t + R.uniform(-0.02, 0.025))
+        return min(0.30, 0.15 + 0.04 * t + R.uniform(-0.02, 0.025))
     if shop.startswith("tiktok"):
         return min(0.09, 0.028 + 0.006 * t + R.uniform(-0.005, 0.008))
     return 0.0
@@ -383,7 +448,13 @@ def plan_timeline(o, t0, day):
         pc, ps, pcc, pr = 0.02, 0.0, 0.0, 0.01
     pr *= max(0.5, 1 + 4 * (0.86 - q))
     x = R.random()
-    if x < pc:
+    if o["kind"] == "wholesale" and date(2026, 4, 1) <= o["day"] <= date(2026, 4, 30) and STUCK["n"] < 8:
+        STUCK["n"] += 1
+        x = 2.0
+        o["stuck"] = True
+    if x > 1.5:
+        outcome = "stuck"
+    elif x < pc:
         outcome = "cancel"
     elif x < pc + ps:
         outcome = "system"
@@ -423,6 +494,8 @@ def plan_timeline(o, t0, day):
     t_ship = t_pack + R.randint(1800, 3600 * 7)
     tl.append((t_ship, 59))
     o["shipAt"] = t_ship
+    if outcome == "stuck":      # đơn sỉ kẹt "Đang chuyển": không có ngày giao, không bao giờ xong
+        return tl
     cust_city, dep_city = o["cust"]["cityId"], DEPOT_CITY[o["depot"]]
     if cust_city == dep_city:
         dd = R.uniform(0.6, 2.2)
@@ -440,7 +513,16 @@ def plan_timeline(o, t0, day):
     t_deliv = ts(dl)
     o["deliveryAt"] = t_deliv
     if outcome == "success":
-        tl.append((t_deliv + (R.randint(0, 3600 * 30) if shop.startswith("shopee") else R.randint(0, 3600 * 6)), 60))
+        t_ok = t_deliv + (R.randint(0, 3600 * 30) if shop.startswith("shopee") else R.randint(0, 3600 * 6))
+        tl.append((t_ok, 60))
+        # trả hàng MỘT PHẦN: Nhanh vẫn để "Thành công" đủ dòng; chỉ có phiếu nhập hàng hoàn (type 1, mode 1) đi kèm
+        units = sum(l["qty"] for l in o["lines"] if not ITEMS[l["pid"]]["is_internal"] and not ITEMS[l["pid"]]["is_gift"])
+        if shop != "admin" and units >= 2 and R.random() < 0.06:
+            cand = [l for l in o["lines"] if not ITEMS[l["pid"]]["is_internal"] and not ITEMS[l["pid"]]["is_gift"]]
+            l = R.choice(cand)
+            back = [(c, q) for c, q in l["comps"]]
+            o["partial_return"] = True
+            PARTIAL.append((t_ok + R.randint(86400 * 3, 86400 * 12), o, back))
         return tl
     # hoàn hàng
     t = t_deliv
@@ -507,6 +589,8 @@ def make_order(shop, day, di, cdf_cache):
     else:
         o["depot"] = HCM if R.random() < 0.75 else HN
         o["kind"] = R.choices(["wholesale", "giao_bu", "retail"], [0.35, 0.40, 0.25])[0]
+        if o["kind"] == "wholesale":
+            o["depot"] = OPS   # đơn sỉ xuất từ kho Vận hành
     o["cust"] = pick_customer(group, day)
     # dòng hàng
     lines = []
@@ -542,6 +626,8 @@ def make_order(shop, day, di, cdf_cache):
             if any(INV.avail(dep, c) < q for c, q in comp_of(pid)):
                 if R.random() < 0.9 and shop != "admin":
                     continue  # sàn hiển thị hết hàng -> khách không đặt được
+            if o["kind"] == "wholesale" and any(INV.avail(dep, c) < q * 60 for c, q in comp_of(pid)):
+                continue  # kho sỉ không đủ hàng cho lô lớn -> chọn SP khác
             if dep == FBS:
                 o["depot"] = FBS
             chosen.append(pid)
@@ -559,9 +645,16 @@ def make_order(shop, day, di, cdf_cache):
             if gifts:
                 g = R.choice(gifts)
                 lines.append(dict(pid=g["id"], qty=1, originalPrice=0, price=0, discount=0, total=0, priceVatMode=1))
+        # quà tặng tự động từ 27/05/2026: Nhanh GHI GIÁ cho quà dù khách không trả tiền (bài toán "quà tính là doanh thu")
+        if shop != "admin" and day >= GIFT_START and R.random() < 0.03:
+            gp = [v for dd, v in GIFT_PRICE if dd <= day][-1]
+            gid = GIFT_A if R.random() < 0.6 else GIFT_B
+            lines.append(dict(pid=gid, qty=1, originalPrice=0, price=gp, discount=0, total=gp, priceVatMode=1, auto_gift=True))
+            INV.today_dem[(o["depot"], gid)] += 1
     for l in lines:
         l["opid"] = nxt("oprod", 1, 3)
         l["avgCost"] = int(round(combo_cost(l["pid"])))
+        l["comps"] = comp_of(l["pid"], day)   # thành phần LÚC BÁN
     o["lines"] = lines
     o["traffic"] = R.choice(["Khac", "Khac", "Khac", "SI", "VNSHOP", "Zalo", "Facebook"])
     o["desc"] = R.choice(["Gọi trước khi giao", "Giao giờ hành chính", "Hàng dễ vỡ, đóng gói kỹ", "Cho xem hàng"]) if R.random() < 0.1 else None
@@ -572,7 +665,7 @@ def make_order(shop, day, di, cdf_cache):
     for l in lines:
         if ITEMS[l["pid"]]["is_internal"]:
             continue
-        for c, q in comp_of(l["pid"]):
+        for c, q in l["comps"]:
             o["reserve"][c] += q * l["qty"]
     for c, q in o["reserve"].items():
         INV.holding[(o["depot"], c)] += q
@@ -633,7 +726,7 @@ def process_event(day, t, st, o):
             p = ITEMS[l["pid"]]
             if p["is_internal"]:
                 continue
-            comps = comp_of(l["pid"])
+            comps = l["comps"]
             base = sum(retail_at(c, day) * q for c, q in comps) or 1
             for c, q in comps:
                 share = retail_at(c, day) * q / base
@@ -648,13 +741,20 @@ def process_event(day, t, st, o):
             add_bill(day, t, 2, mode, dep, bl, order_id=o["id"])
         # giao xong / hoàn -> giảm "đang giao"
         end_t = o["returnAt"] or o["deliveryAt"]
-        EVENTS[day_of(end_t)].append((end_t, "delivered", o))
+        if end_t:   # đơn kẹt không có ngày giao -> hàng nằm ở "đang giao" mãi
+            EVENTS[day_of(end_t)].append((end_t, "delivered", o))
     elif st in (63, 64, 58):
         for c, q in o["reserve"].items():
             INV.holding[(dep, c)] -= q
     elif st == "delivered":
         for c, q in o["reserve"].items():
             INV.shipping[(dep, c)] -= q
+    elif st == "partial":
+        back = o["_partial_back"]
+        for c, q in back:
+            INV.remain[(dep, c)] += q
+        add_bill(day, t, 1, 1, dep, [(c, int(q), int(round(ITEMS[c]["avgCost"])), 0) for c, q in back], order_id=o["id"],
+                 desc="Nhập hàng hoàn một phần")
     elif st == 72:
         if o.get("outcome") != "return":
             return
@@ -680,6 +780,18 @@ def init_stock():
     for (dep, c), v in tot.items():
         INV.demand[(dep, c)] = v
         INV.remain[(dep, c)] = math.ceil(v * R.uniform(14, 30))
+    # kho sỉ: nhu cầu ~ 0,9 đơn sỉ/ngày × vài SP × lô lớn
+    ws = {d["id"]: weight_on(d, d0 + timedelta(days=30), 30, "shopee_hcm") for d in SELLABLE}
+    s = sum(ws.values()) or 1
+    for pid, w in ws.items():
+        for c, q in comp_of(pid, d0):
+            INV.demand[(OPS, c)] += 0.9 * 4.5 * 30 * w / s * q
+            INV.remain[(OPS, c)] = math.ceil(INV.demand[(OPS, c)] * R.uniform(25, 40))
+    for d in ITEMS.values():
+        if d["is_gift"] and d["type"] == 1 and d["code"]:
+            for dep in (HCM, HN):
+                INV.demand[(dep, d["id"])] = 0.5
+                INV.remain[(dep, d["id"])] = 40
     for c in COMP_UNIVERSE:
         dsum = sum(INV.demand[(dp, c)] for dp in SALE_DEPOTS)
         INV.remain[(RAW, c)] = math.ceil(dsum * R.uniform(40, 80) / 10) * 10 + (50 if ITEMS[c]["is_tmr"] else 0)
@@ -708,9 +820,9 @@ def replenish(day):
                 if dmd < 0.05:
                     continue
                 pos = INV.avail(dep, c) + INV.transfering[(dep, c)]
-                rop = dmd * (12 if dep == HN else 8) + 2
+                rop = dmd * {HN: 12, OPS: 25}.get(dep, 8) + 2
                 if pos < rop:
-                    q = math.ceil(dmd * (24 if dep == HN else 18) / 10) * 10
+                    q = math.ceil(dmd * {HN: 24, OPS: 40}.get(dep, 18) / 10) * 10
                     q = int(min(q, max(0, INV.remain[(RAW, c)] - INV.holding[(RAW, c)])))
                     if q >= 5:
                         sends[dep].append((c, q))
@@ -730,7 +842,7 @@ def replenish(day):
         pre_tet = any(0 <= (t_ - day).days <= 75 for t_ in TET)
         for c in COMP_UNIVERSE:
             p = ITEMS[c]
-            if not p["sellable"] and not any(c in [x for x, _ in COMBOS.get(k, [])] for k in COMBOS):
+            if not p["sellable"] and not p["is_gift"] and not any(c in [x for x, _ in COMBOS.get(k, [])] for k in COMBOS):
                 continue
             if p["disc_day"] and day >= p["disc_day"] - timedelta(days=30):
                 continue
@@ -741,7 +853,7 @@ def replenish(day):
             cover = 55 * (1.5 if pre_tet else 1.0)
             if pos < dsum * cover:
                 q = math.ceil(dsum * 90 * (1.5 if pre_tet else 1.0) / 100) * 100
-                lead = R.randint(18, 42) if p["is_tmr"] else R.randint(7, 20)
+                lead = max(3, p["lead"] + R.randint(-3, 5))   # lead time cố định theo SP ± dao động
                 arr = day + timedelta(days=lead)
                 ot = tet_offset(arr)
                 if ot is not None and -3 <= ot <= 4:
@@ -749,6 +861,8 @@ def replenish(day):
                 infl = 1 + 0.03 * (day - START).days / 365.25
                 cost = int(round((p["imp"] or p["cost"] or 1000) * infl * R.uniform(0.93, 1.07)))
                 INV.on_order[c] += q
+                po_id = nxt("po", 1, 3)
+                PO_LOG.append(dict(po_id=po_id, pid=c, order_date=day, qty=q, expected=day + timedelta(days=p["lead"]), arrived=arr))
                 EVENTS[arr].append((0, "po", (c, q, cost)))
     # điều chỉnh/hủy hàng lỗi định kỳ (mode 10)
     if dow == 4 and R.random() < 0.7:
@@ -818,6 +932,7 @@ def inv_snapshot(day):
 
 
 # ======================= VÒNG LẶP MÔ PHỎNG =======================
+END_SIM = ts(datetime(END.year, END.month, END.day, 23, 59, 59))
 init_stock()
 # phiếu "tồn đầu kỳ" để tồn kho = tổng nhập - tổng xuất (đối soát được)
 for dep in ALL_DEPOTS:
@@ -827,6 +942,7 @@ for dep in ALL_DEPOTS:
 print(f"Mô phỏng {START} -> {END} ({NDAYS} ngày)...", flush=True)
 inv_rows_by_day = {}
 for di, day in enumerate(daterange(START, END)):
+    CUR["day"] = day
     # random walk độ phổ biến (mỗi tuần)
     if day.weekday() == 0:
         for d in SELLABLE:
@@ -879,7 +995,26 @@ for di, day in enumerate(daterange(START, END)):
             else:
                 process_event(day, t, st, o)
         queue = EVENTS.pop(day, [])
+    # trả hàng một phần đến hạn hôm nay
+    for t_, o_, back in [x for x in PARTIAL if day_of(x[0]) == day and x[1].get("outcome") == "success" and x[0] <= END_SIM]:
+        o_["_partial_back"] = back
+        process_event(day, t_, "partial", o_)
     replenish(day)
+    # phiếu tạo nhầm (nhân bản phiếu chuyển kho/điều chỉnh) rồi bị xoá 0–2 ngày sau -> không đổi tồn kho
+    if day >= DELETE_LOG_START and R.random() < 0.22:
+        src = [r for r in BILL_ROWS.get(day, []) if r["mode"] in (3, 10) and r.get("description") != "Tồn đầu kỳ"]
+        if src:
+            bid = R.choice(sorted({r["billId"] for r in src}))
+            new_bid = nxt("bill", 1, 40)
+            dup = []
+            for r in [x for x in src if x["billId"] == bid]:
+                r2 = json.loads(json.dumps(r))
+                r2["id"] = nxt("billline", 1, 25)
+                r2["billId"] = new_bid
+                r2["createdAt"] = r["createdAt"] + R.randint(60, 1800)
+                dup.append(r2)
+            BILL_ROWS[day].extend(dup)
+            DUP_BILLS.append((day + timedelta(days=R.choice([0, 1, 1, 2])), dup))
     run = datetime(day.year, day.month, day.day, 23, 5, R.randint(10, 30))
     batch = W.batch_id(run)
     rows = inv_snapshot(day)
@@ -934,8 +1069,8 @@ def order_json(o, st, upd):
             e["image"] = p["avatar"]
         e["shippingWeight"] = str(w)
         e["totalAmount"] = l["total"]
-        if p["id"] in COMBOS:
-            e["combos"] = [{"id": c, "code": ITEMS[c]["code"], "name": ITEMS[c]["name"], "quantity": q} for c, q in COMBOS[p["id"]]]
+        if p["id"] in COMBOS:   # thành phần combo tại thời điểm bán
+            e["combos"] = [{"id": c, "code": ITEMS[c]["code"], "name": ITEMS[c]["name"], "quantity": q} for c, q in l["comps"]]
         prods.append(e)
     fee = int(round(total * o["fee_rate"]))
     cust = o["cust"]
@@ -1063,7 +1198,7 @@ del orders_by_day
 # ======================= MASTER SNAPSHOTS =======================
 print("Ghi master snapshot...", flush=True)
 snap_days = sorted({date(y, m, 1) for y in range(START.year, END.year + 1) for m in range(1, 13)
-                    if START <= date(y, m, 1) <= END} | {END})
+                    if START <= date(y, m, 1) <= END} | {END} | set(daterange(HIST_START, END)))
 
 
 def product_json(d, day):
@@ -1089,7 +1224,7 @@ def product_json(d, day):
     out.update({"type": d["type"], "shipping": {"width": 0, "height": 0, "length": 0, "weight": int(d["weight"] or 0)},
                 "units": {"list": []}})
     if pid in COMBOS:
-        out["combos"] = [{"id": c, "quantity": q, "code": ITEMS[c]["code"], "name": ITEMS[c]["name"]} for c, q in COMBOS[pid]]
+        out["combos"] = [{"id": c, "quantity": q, "code": ITEMS[c]["code"], "name": ITEMS[c]["name"]} for c, q in combo_at(pid, day)]
     out["inventory"] = {"remain": 0, "shipping": 0, "damaged": 0, "holding": 0, "transfering": 0, "available": 0,
                         "warranty": {"remain": 0, "holding": 0}, "depots": []}
     out.update({"attributes": [], "updatedAt": max(d["createdAt"], ts(datetime.combine(last_change, datetime.min.time())) + 36000),
@@ -1098,13 +1233,14 @@ def product_json(d, day):
 
 
 for sd in snap_days:
+    CUR["day"] = sd
     run = datetime(sd.year, sd.month, sd.day, 23, 5, R.randint(5, 20))
     prods = [d for d in sorted(ITEMS.values(), key=lambda x: -x["id"]) if day_of(d["createdAt"]) <= sd]
     for ent, rows in (
         ("products", [product_json(d, sd) for d in prods]),
         ("combos", [{"id": d["id"], "comboCode": d["code"], "comboName": d["name"], "avgCost": 0,
                      "comboItems": [{"id": c, "code": ITEMS[c]["code"], "name": ITEMS[c]["name"], "avgCost": 0,
-                                     "price": retail_at(c, sd), "qty": q} for c, q in COMBOS[d["id"]]]}
+                                     "price": retail_at(c, sd), "qty": q} for c, q in combo_at(d["id"], sd)]}
                     for d in prods if d["id"] in COMBOS]),
         ("categories", M["categories"]),
         ("brands", M["brands"]),
@@ -1444,6 +1580,225 @@ for (shop, exp_day), revs in sorted(reviews_by_week.items(), key=lambda x: x[0][
             [envelope("shopee", "reviews", b, run, {"mode": "manual_export", "shop_id": SHOPS[shop]["shop_id"],
                                                     "file": f"danh_gia_{shop.split('_')[1]}_{exp_day:%Y%m%d}.xlsx"}, r) for r in revs])
 
+# ======================= NHẬT KÝ XOÁ (đơn, phiếu kho) =======================
+print("Nhật ký xoá, quảng cáo Shopee, file nhập tay...", flush=True)
+RD = random.Random(args.seed + 31)
+DEL_BY = [(3177470, "Trần Thu Hà"), (2793499, "Võ Thanh Trúc"), (3242016, "Ngô Gia Bảo")]
+del_by_day = defaultdict(list)
+cand = [o for o in ORDERS if o["shop"] == "admin" and o["day"] >= DELETE_LOG_START and o["timeline_eff"]
+        and o["timeline_eff"][-1][1] in (63, 64)]
+for o in RD.sample(cand, min(14, len(cand))):
+    t_del = o["timeline_eff"][-1][0] + RD.randint(3600, 3600 * 48)
+    if t_del > END_TS:
+        continue
+    who = RD.choice(DEL_BY)
+    del_by_day[day_of(t_del)].append({"id": o["id"], "type": "order", "deletedAt": t_del, "deletedById": who[0],
+                                      "deletedByName": who[1], "reason": RD.choice(["Đơn trùng", "Tạo nhầm đơn", "Khách đặt lại đơn khác"])})
+for day, rows in sorted(del_by_day.items()):
+    run = datetime(day.year, day.month, day.day, 23, 5, RD.randint(20, 40))
+    b = W.batch_id(run)
+    W.write("nhanh", "orders_deleted", day.isoformat(), b,
+            [envelope("nhanh", "orders_deleted", b, run, {"mode": "incremental", "day": day.isoformat(), "page": 1}, r) for r in rows])
+
+bdel_by_day = defaultdict(list)
+for del_day, rows in DUP_BILLS:
+    if del_day > END:
+        continue
+    who = RD.choice(DEL_BY)
+    t_del = ts(datetime(del_day.year, del_day.month, del_day.day, RD.randint(8, 17), RD.randint(0, 59)))
+    for r in rows:
+        t_ = max(t_del, r["createdAt"] + 600)
+        bdel_by_day[day_of(t_)].append({"id": r["id"], "billId": r["billId"], "type": r["type"], "mode": r["mode"],
+                                        "depotId": r["depot"]["id"], "productId": r["product"]["id"], "quantity": r["quantity"],
+                                        "date": r["date"], "deletedAt": t_, "deletedById": who[0], "deletedByName": who[1]})
+for day, rows in sorted(bdel_by_day.items()):
+    if day > END:
+        continue
+    run = datetime(day.year, day.month, day.day, 23, 6, RD.randint(0, 40))
+    b = W.batch_id(run)
+    W.write("nhanh", "inventory_bills_deleted", day.isoformat(), b,
+            [envelope("nhanh", "inventory_bills_deleted", b, run, {"mode": "incremental", "day": day.isoformat(), "page": 1 + i // 100}, r)
+             for i, r in enumerate(rows)])
+
+# ======================= QUẢNG CÁO SHOPEE =======================
+RA = random.Random(args.seed + 41)
+MONEY = 100000   # API quảng cáo trả tiền nhân 100.000 -> Silver phải chia lại
+daily_sales = defaultdict(lambda: [0, 0, 0])   # (shop, item_id, day) -> [gmv, orders, units]
+shop_sales = defaultdict(float)                 # (shop, day) -> gmv toàn shop (theo listing)
+for (shop, item, day), ents in agg.items():
+    if day < ADS_START:
+        continue
+    v = daily_sales[(shop, item, day)]
+    v[0] = sum(l["total"] for _, l, _ in ents)
+    v[1] = len({o["id"] for o, _, _ in ents})
+    v[2] = sum(l["qty"] for _, l, _ in ents)
+    shop_sales[(shop, day)] += v[0]
+
+CAMPAIGNS = []
+for shop in ("shopee_hcm", "shopee_hn"):
+    ls = [L for L in LISTINGS.values() if L["shop"] == shop]
+    tot = {L["item_id"]: sum(v[0] for (s_, it, d_), v in daily_sales.items() if s_ == shop and it == L["item_id"]) for L in ls}
+    ls.sort(key=lambda L: -tot[L["item_id"]])
+    for L in ls[:max(10, int(len(ls) * 0.45))]:
+        CAMPAIGNS.append(dict(id=nxt("model", 3000, 90000) + 400_000_000_000, shop=shop, type="product_ads", item_id=L["item_id"],
+                              name=f"[SP] {L['name'][:48]}", roas=math.exp(RA.gauss(math.log(7.0), 0.4)), share=RA.uniform(0.25, 0.55),
+                              cvr=RA.uniform(0.02, 0.06), ctr=RA.uniform(0.012, 0.035), placement=RA.choice(["all", "all", "search", "discovery"]),
+                              pause=[(RA.randint(0, 150), RA.randint(3, 15)) for _ in range(RA.randint(0, 2))]))
+    CAMPAIGNS.append(dict(id=nxt("model", 3000, 90000) + 400_000_000_000, shop=shop, type="shop_ads", item_id=None,
+                          name=f"Shop+ {'HCM' if shop == 'shopee_hcm' else 'HN'} - Quảng cáo cửa hàng", roas=RA.uniform(3, 6),
+                          share=RA.uniform(0.03, 0.05), cvr=RA.uniform(0.015, 0.03), ctr=RA.uniform(0.008, 0.02), placement="search", pause=[]))
+    CAMPAIGNS.append(dict(id=nxt("model", 3000, 90000) + 400_000_000_000, shop=shop, type="live_ads", item_id=None,
+                          name=f"Livestream {'HCM' if shop == 'shopee_hcm' else 'HN'}", roas=RA.uniform(0.2, 0.9),
+                          budget=RA.uniform(150000, 600000) * (1 if shop == "shopee_hcm" else 0.5), live_days=set(RA.sample(range(7), 3)),
+                          cvr=RA.uniform(0.01, 0.02), ctr=RA.uniform(0.01, 0.03), placement="live", pause=[]))
+
+
+def ads_metrics(c, day, rnd, late):
+    di_ = (day - ADS_START).days
+    if any(s0 <= di_ < s0 + ln for s0, ln in c["pause"]):
+        return None
+    if c["type"] == "live_ads":
+        if day.weekday() not in c["live_days"]:
+            return None
+        expense = c["budget"] * rnd.uniform(0.7, 1.1)
+        gmv = expense * c["roas"] * rnd.uniform(0.6, 1.4)
+    else:
+        if c["type"] == "product_ads":
+            base_gmv, base_ord, base_units = daily_sales.get((c["shop"], c["item_id"], day), (0, 0, 0))
+            gmv = base_gmv * c["share"] * rnd.uniform(0.7, 1.3)
+        else:
+            gmv = shop_sales.get((c["shop"], day), 0) * c["share"] * rnd.uniform(0.6, 1.4)
+        roas = c["roas"] * math.exp(rnd.gauss(0, 0.35))
+        expense = gmv / roas if gmv else rnd.uniform(2000, 10000)
+    gmv *= late                                   # quét lại sau vài ngày: ghi nhận thêm đơn về muộn
+    avg = 120000 * rnd.uniform(0.8, 1.3)
+    orders = int(round(gmv / avg)) if gmv else 0
+    gmv = gmv if orders else 0
+    units = orders + (rnd.randint(0, max(0, orders // 4)) if orders else 0)
+    clicks = max(orders, int(round(orders / c["cvr"])) if orders else int(rnd.uniform(5, 40)))
+    impr = int(round(clicks / (c["ctr"] * rnd.uniform(0.8, 1.2))))
+    d_ord = int(round(orders * rnd.uniform(0.6, 0.85)))
+    d_gmv = gmv * (d_ord / orders) if orders else 0
+    e = int(round(expense)) * MONEY
+    g = int(round(gmv)) * MONEY
+    dg = int(round(d_gmv)) * MONEY
+    return {"impression": impr, "clicks": clicks, "ctr": rr(clicks, impr), "expense": e,
+            "broad_gmv": g, "broad_order": orders, "broad_order_amount": units, "broad_roas": rr(g, e, 2), "broad_cir": rr(e, g, 4),
+            "direct_gmv": dg, "direct_order": d_ord, "direct_order_amount": d_ord, "direct_roas": rr(dg, e, 2),
+            "cr": rr(orders, clicks), "cpc": int(round(e / clicks)) if clicks else 0}
+
+
+def ads_rows(day, crawl_t, mode):
+    rows, summ = [], defaultdict(lambda: defaultdict(int))
+    for c in CAMPAIGNS:
+        rnd = random.Random(hash((c["id"], day.toordinal())) & 0xFFFFFFFF)
+        late = 1.0 if mode == "daily" else random.Random(hash((c["id"], day.toordinal(), crawl_t)) & 0xFFFFFFFF).uniform(1.0, 1.04)
+        m = ads_metrics(c, day, rnd, late)
+        if m is None:
+            continue
+        r = {"shop_id": SHOPS[c["shop"]]["shop_id"], "campaign_id": c["id"], "ad_type": c["type"], "ad_name": c["name"],
+             "campaign_placement": c["placement"], "item_id": c["item_id"], "date": day.strftime("%d-%m-%Y")}
+        r.update(m)
+        rows.append((c["shop"], r))
+        for k in ("impression", "clicks", "expense", "broad_gmv", "broad_order", "broad_order_amount", "direct_gmv", "direct_order"):
+            summ[c["shop"]][k] += m[k]
+    return rows, summ
+
+
+def write_ads(day, crawl_local, mode):
+    crawl_utc = crawl_local - timedelta(hours=7)
+    rows, summ = ads_rows(day, ts(crawl_local), mode)
+    for shop in ("shopee_hcm", "shopee_hn"):
+        sid = SHOPS[shop]["shop_id"]
+        b = W.batch_id(crawl_utc)
+        req = {"mode": mode, "shop_id": sid, "date": day.isoformat()}
+        mine = [r for s_, r in rows if s_ == shop]
+        if mine:
+            W.write("shopee", "ads_campaign_daily", day.isoformat(), f"{b}-{shop.split('_')[1]}",
+                    [envelope("shopee", "ads_campaign_daily", b, crawl_utc + timedelta(seconds=3 + i // 20), dict(req, page=1 + i // 50), r)
+                     for i, r in enumerate(mine)])
+        s_ = dict(summ[shop])
+        tot = {"shop_id": sid, "date": day.strftime("%d-%m-%Y"), **{k: s_.get(k, 0) for k in
+               ("impression", "clicks", "expense", "broad_gmv", "broad_order", "broad_order_amount", "direct_gmv", "direct_order")}}
+        tot["broad_roas"] = rr(tot["broad_gmv"], tot["expense"], 2)
+        W.write("shopee", "ads_daily_summary", day.isoformat(), f"{b}-{shop.split('_')[1]}",
+                [envelope("shopee", "ads_daily_summary", b, crawl_utc + timedelta(seconds=2), req, tot)])
+
+
+for day in daterange(ADS_START, END):
+    nd = day + timedelta(days=1)
+    write_ads(day, datetime(nd.year, nd.month, nd.day, 6, RA.randint(15, 30), RA.randint(0, 59)), "daily")
+    if nd.weekday() == 6:   # Chủ nhật quét lại 14 ngày
+        for k in range(14, 0, -1):
+            d2 = nd - timedelta(days=k)
+            if ADS_START <= d2 < day:
+                write_ads(d2, datetime(nd.year, nd.month, nd.day, 7, RA.randint(0, 30), RA.randint(0, 59)), "rescan")
+
+# ======================= FILE NHẬP TAY BỔ SUNG =======================
+RM = random.Random(args.seed + 51)
+SHOP_MASTER = [
+    dict(shop_code="shopee_hcm", shop_name="Shopee TMR HCM", sale_channel=42, channel_name="Shopee", shop_id="100200301", default_depot_id=HCM,
+         start_date="2021-06-01", end_date=None),
+    dict(shop_code="shopee_hn", shop_name="Shopee TMR Hà Nội", sale_channel=42, channel_name="Shopee", shop_id="100200302", default_depot_id=HN,
+         start_date="2022-03-01", end_date=None),
+    dict(shop_code="tiktok_main", shop_name="TikTok Shop TMR", sale_channel=48, channel_name="TikTok Shop", shop_id=SHOPS["tiktok_main"]["shop_id"],
+         default_depot_id=HCM, start_date=SHOPS["tiktok_main"]["start"].isoformat(), end_date=None),
+    dict(shop_code="tiktok_2", shop_name="TikTok Shop TMR 2", sale_channel=48, channel_name="TikTok Shop", shop_id=SHOPS["tiktok_2"]["shop_id"],
+         default_depot_id=HCM, start_date=SHOPS["tiktok_2"]["start"].isoformat(), end_date=None),
+    dict(shop_code="admin", shop_name="Bán trực tiếp (Admin)", sale_channel=1, channel_name="Admin", shop_id=None, default_depot_id=HCM,
+         start_date="2020-01-01", end_date=None),
+    dict(shop_code="si_van_hanh", shop_name="Bán sỉ - Kho Vận Hành", sale_channel=1, channel_name="Sỉ", shop_id=None, default_depot_id=OPS,
+         start_date="2020-01-01", end_date=None),
+    dict(shop_code="lazada_old", shop_name="Lazada TMR (đã đóng)", sale_channel=41, channel_name="Lazada", shop_id="200300401",
+         default_depot_id=HCM, start_date="2021-01-01", end_date="2023-06-30"),
+    dict(shop_code="tiki_old", shop_name="Tiki TMR (đã đóng)", sale_channel=43, channel_name="Tiki", shop_id="300400501",
+         default_depot_id=HCM, start_date="2021-05-01", end_date="2023-03-31"),
+]
+all_manual_days = sorted(set(manual_days) | {GIFT_START})
+for md in all_manual_days:
+    run = datetime(md.year, md.month, md.day, 2, RM.randint(0, 59), RM.randint(0, 59))
+    rows = [dict(r, is_active=r["end_date"] is None) for r in SHOP_MASTER if r["start_date"] <= (md + timedelta(days=30)).isoformat()]
+    b = f"manual-shop-{run:%Y%m%dT%H%M%SZ}"
+    W.write("manual", "shop", md.isoformat(), b,
+            [envelope("manual", "shop", b, run, {"file": "danh_muc_shop.xlsx", "sheet": "shop", "row": i + 2}, r) for i, r in enumerate(rows)])
+    if md >= GIFT_START:
+        rows = [{"sku_code": ITEMS[g]["code"], "product_id": g, "product_name": ITEMS[g]["name"], "gift_group": grp,
+                 "start_date": GIFT_START.isoformat(), "end_date": None, "note": "Quà tự động kèm đơn sàn - doanh thu dòng quà = 0"}
+                for g, grp in ((GIFT_A, "Quà A"), (GIFT_B, "Quà B"))]
+        b = f"manual-gift-{run:%Y%m%dT%H%M%SZ}"
+        W.write("manual", "gift_list", md.isoformat(), b,
+                [envelope("manual", "gift_list", b, run, {"file": "danh_sach_qua_tang.xlsx", "sheet": "qua", "row": i + 2}, r)
+                 for i, r in enumerate(rows)])
+
+# kế hoạch nhập hàng: team mua hàng cập nhật mỗi thứ Hai từ 01/06/2026 (lead time + đơn đặt nhà sản xuất)
+PLAN_START = date(2026, 6, 1)
+SUPPLIERS = ["Xưởng Cọ Bình Dương", "Xưởng Mút Long An", "NCC Phụ Kiện Quảng Châu", "Xưởng Lược Đồng Nai", "NCC Inox Hà Nam"]
+lt_items = [ITEMS[c] for c in COMP_UNIVERSE if ITEMS[c]["is_tmr"] and not ITEMS[c]["is_gift"] and ITEMS[c]["code"]]
+no_lead = {d["id"] for d in RM.sample(lt_items, max(1, int(len(lt_items) * 0.08)))}   # ~8% chưa nhập lead time
+supplier_of = {d["id"]: RM.choice(SUPPLIERS) for d in lt_items}
+mon = PLAN_START
+while mon <= END:
+    run = datetime(mon.year, mon.month, mon.day, 1, RM.randint(0, 59), RM.randint(0, 59))   # ~08h giờ VN
+    rows = [{"sku_code": d["code"], "product_id": d["id"], "product_name": d["name"], "supplier": supplier_of[d["id"]],
+             "lead_time_days": None if d["id"] in no_lead else d["lead"]} for d in sorted(lt_items, key=lambda x: x["code"])]
+    b = f"manual-leadtime-{run:%Y%m%dT%H%M%SZ}"
+    W.write("manual", "lead_time", mon.isoformat(), b,
+            [envelope("manual", "lead_time", b, run, {"file": "ke_hoach_nhap_hang.xlsx", "sheet": "lead_time", "row": i + 2}, r)
+             for i, r in enumerate(rows)])
+    rows = []
+    for po in PO_LOG:
+        if not (mon - timedelta(days=180) <= po["order_date"] <= mon) or not ITEMS[po["pid"]]["code"]:
+            continue
+        got = po["arrived"] <= mon
+        rows.append({"po_id": f"PO{po['po_id']}", "sku_code": ITEMS[po["pid"]]["code"], "product_id": po["pid"],
+                     "order_date": po["order_date"].isoformat(), "quantity": po["qty"], "expected_date": po["expected"].isoformat(),
+                     "received_date": po["arrived"].isoformat() if got else None, "status": "Đã về" if got else "Đang về"})
+    b = f"manual-po-{run:%Y%m%dT%H%M%SZ}"
+    W.write("manual", "purchase_orders", mon.isoformat(), b,
+            [envelope("manual", "purchase_orders", b, run, {"file": "ke_hoach_nhap_hang.xlsx", "sheet": "don_dat", "row": i + 2}, r)
+             for i, r in enumerate(rows)])
+    mon += timedelta(days=7)
+
 # ======================= THAM CHIẾU =======================
 ref = os.path.join(args.out, "_reference")
 os.makedirs(ref, exist_ok=True)
@@ -1454,7 +1809,7 @@ with open(os.path.join(ref, "locations.csv"), "w", encoding="utf-8-sig") as f:
 with open(os.path.join(ref, "shops.csv"), "w", encoding="utf-8-sig") as f:
     f.write("shop_key,sale_channel,channel_name,shop_id,default_depot_id,start_date\n")
     names = {42: "Shopee", 48: "TikTok Shop", 1: "Admin (B2B / bán sỉ / giao bù / Zalo-FB)"}
-    dd = {"shopee_hcm": HCM, "shopee_hn": HN, "tiktok_main": HCM, "tiktok_2": HCM, "admin": HCM}
+    dd = {"shopee_hcm": HCM, "shopee_hn": HN, "tiktok_main": HCM, "tiktok_2": HCM, "admin": HCM}  # đơn sỉ Admin xuất từ kho Vận hành 300001
     for k, v in SHOPS.items():
         f.write(f"{k},{v['channel']},{names[v['channel']]},{v['shop_id'] or ''},{dd[k]},{v['start']}\n")
 with open(os.path.join(ref, "order_status.csv"), "w", encoding="utf-8-sig") as f:
@@ -1468,7 +1823,7 @@ with open(os.path.join(ref, "order_status.csv"), "w", encoding="utf-8-sig") as f
         f.write(f"{s},{n},{g}\n")
 with open(os.path.join(ref, "inventory_bill_modes.csv"), "w", encoding="utf-8-sig") as f:
     f.write("type,mode,y_nghia\n")
-    for t_, m_, n in [(2, 19, "Xuất bán đơn Shopee"), (2, 1, "Xuất bán đơn TikTok/Admin"), (1, 1, "Nhập hàng hoàn (có orderId)"),
+    for t_, m_, n in [(2, 19, "Xuất bán đơn Shopee"), (2, 1, "Xuất bán đơn TikTok/Admin"), (1, 1, "Nhập hàng hoàn (có orderId); description 'Nhập hàng hoàn một phần' = đơn vẫn Thành công"),
                       (2, 3, "Xuất chuyển kho (từ Kho Hàng Thô)"), (1, 3, "Nhập chuyển kho (về kho bán)"),
                       (1, 10, "Nhập hàng từ xưởng/NCC hoặc điều chỉnh kiểm kho thừa"),
                       (2, 10, "Xuất hủy/xuất mẫu/điều chỉnh kiểm kho thiếu")]:
@@ -1481,6 +1836,10 @@ summary = {"range": [START.isoformat(), END.isoformat()], "seed": args.seed, "sc
 from collections import Counter
 summary["orders_by_shop"] = dict(Counter(o["shop"] for o in ORDERS))
 summary["final_status"] = dict(Counter(str(o["timeline_eff"][-1][1]) for o in ORDERS))
+summary["extras"] = {"stuck_wholesale_orders": STUCK["n"], "partial_return_orders": sum(1 for o in ORDERS if o.get("partial_return")),
+                     "auto_gift_lines": sum(1 for o in ORDERS for l in o["lines"] if l.get("auto_gift")),
+                     "duplicate_bills_deleted": len(DUP_BILLS), "purchase_orders": len(PO_LOG), "ads_campaigns": len(CAMPAIGNS),
+                     "combo_changes": {str(k): v[0].isoformat() for k, v in COMBO_CHANGES.items()}}
 with open(os.path.join(args.out, "_reference", "summary.json"), "w", encoding="utf-8") as f:
     json.dump(summary, f, ensure_ascii=False, indent=1)
 print(json.dumps(summary, ensure_ascii=False, indent=1))

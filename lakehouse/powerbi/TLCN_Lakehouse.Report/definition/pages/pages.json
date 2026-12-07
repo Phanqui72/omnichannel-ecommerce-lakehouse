@@ -1,0 +1,24 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/pagesMetadata/1.1.0/schema.json",
+  "pageOrder": [
+    "p01_tong_quan",
+    "p02_san_pham",
+    "p03_don_hang",
+    "p04_phieu_kho",
+    "p05_quang_cao",
+    "p06_toc_do_ban",
+    "p07_danh_gia",
+    "p08_du_bao_ton",
+    "p09_du_bao_nhu_cau",
+    "p10_mot_san_pham",
+    "p11_da_kenh",
+    "p12_khach_hang",
+    "p13_lai_lo",
+    "p14_pipeline",
+    "p15_ml_tong_hop",
+    "p16_ml_don_khach",
+    "p17_ml_danh_gia_combo",
+    "p18_ml_bat_thuong_sp_qc"
+  ],
+  "activePageName": "p01_tong_quan"
+}

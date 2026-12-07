@@ -1,0 +1,179 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.5.0/schema.json",
+  "name": "c40da38ac3995993a66e",
+  "position": {
+    "x": 646,
+    "y": 656,
+    "z": 17000,
+    "height": 280,
+    "width": 618,
+    "tabOrder": 17000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_product_changes"
+                    }
+                  },
+                  "Property": "change_date"
+                }
+              },
+              "queryRef": "fct_product_changes.change_date",
+              "nativeQueryRef": "Ngày đổi",
+              "displayName": "Ngày đổi"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_product_changes"
+                    }
+                  },
+                  "Property": "product_name"
+                }
+              },
+              "queryRef": "fct_product_changes.product_name",
+              "nativeQueryRef": "Sản phẩm",
+              "displayName": "Sản phẩm"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_product_changes"
+                    }
+                  },
+                  "Property": "changed_fields"
+                }
+              },
+              "queryRef": "fct_product_changes.changed_fields",
+              "nativeQueryRef": "Thay đổi",
+              "displayName": "Thay đổi"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_product_changes"
+                    }
+                  },
+                  "Property": "prev_retail_price"
+                }
+              },
+              "queryRef": "fct_product_changes.prev_retail_price",
+              "nativeQueryRef": "Giá cũ",
+              "displayName": "Giá cũ"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_product_changes"
+                    }
+                  },
+                  "Property": "retail_price"
+                }
+              },
+              "queryRef": "fct_product_changes.retail_price",
+              "nativeQueryRef": "Giá mới",
+              "displayName": "Giá mới"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_product_changes"
+                    }
+                  },
+                  "Property": "price_change_pct"
+                }
+              },
+              "queryRef": "fct_product_changes.price_change_pct",
+              "nativeQueryRef": "% đổi giá",
+              "displayName": "% đổi giá"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Lịch sử thay đổi thông tin'"
+                }
+              }
+            },
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#FFFFFF'"
+                    }
+                  }
+                }
+              }
+            },
+            "background": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#7C3AED'"
+                    }
+                  }
+                }
+              }
+            },
+            "bold": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "10D"
+                }
+              }
+            },
+            "alignment": {
+              "expr": {
+                "Literal": {
+                  "Value": "'left'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Chạy lại các bài toán ghi trong exports/mllogs/tasks.txt (vd: m4 hoặc m1,m4) rồi xuất Parquet.
+# Tiện khi chỉ gõ được lệnh ngắn trong tab Exec của Docker Desktop.
+T=$(cat /opt/airflow/exports/mllogs/tasks.txt 2>/dev/null || echo all)
+bash /opt/airflow/scripts/runmltask "$T"

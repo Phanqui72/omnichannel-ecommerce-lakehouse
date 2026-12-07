@@ -1,0 +1,8 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.0.0/schema.json",
+  "name": "p08_du_bao_ton",
+  "displayName": "8. Dự báo tồn kho",
+  "displayOption": "FitToWidth",
+  "height": 1180,
+  "width": 1280
+}

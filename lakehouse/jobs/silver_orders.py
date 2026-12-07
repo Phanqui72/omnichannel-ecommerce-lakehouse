@@ -46,12 +46,15 @@ DEFAULT_LOOKBACK_DAYS = 14              # đơn cũ vẫn đổi trạng thái (
 ORDER_SCHEMA = """
   info STRUCT<id: BIGINT, type: INT, depotId: BIGINT, createdAt: BIGINT, updatedAt: BIGINT, status: INT>,
   channel STRUCT<appOrderId: STRING, saleChannel: INT, shopId: STRING>,
-  shippingAddress STRUCT<name: STRING, mobile: STRING, address: STRING, cityId: INT, wardId: INT>,
+  shippingAddress STRUCT<name: STRING, mobile: STRING, address: STRING, cityId: INT, wardId: INT, location: STRING>,
   products ARRAY<STRUCT<id: BIGINT, orderProductId: BIGINT, code: STRING, name: STRING,
                         quantity: DOUBLE, price: DOUBLE, discount: DOUBLE, avgCost: DOUBLE, totalAmount: DOUBLE,
                         combos: ARRAY<STRUCT<id: BIGINT, code: STRING, name: STRING, quantity: DOUBLE>>>>,
-  carrier STRUCT<name: STRING, deliveryAt: BIGINT, codFee: DOUBLE, ecomFee: DOUBLE>,
-  payment STRUCT<businessPayment: DOUBLE>
+  carrier STRUCT<name: STRING, deliveryAt: BIGINT, codFee: DOUBLE, ecomFee: DOUBLE, checkGoods: INT, shipFee: DOUBLE,
+                 customerShipFee: DOUBLE, isPartDelivery: INT>,
+  payment STRUCT<businessPayment: DOUBLE, codAmount: DOUBLE, transfer: STRUCT<amount: DOUBLE>,
+                 deposit: STRUCT<amount: DOUBLE>, credit: STRUCT<amount: DOUBLE>, discount: STRUCT<amount: DOUBLE>,
+                 usedPoints: STRUCT<amount: DOUBLE>>
 """
 MONEY = "decimal(18,2)"
 
@@ -64,6 +67,8 @@ def parse_args():
     g.add_argument("--start", help="dt nhỏ nhất YYYY-MM-DD")
     p.add_argument("--end", help="dt lớn nhất YYYY-MM-DD (mặc định: dt mới nhất trong Bronze)")
     p.add_argument("--lookback-days", type=int, default=DEFAULT_LOOKBACK_DAYS)
+    p.add_argument("--backfill-orders", action="store_true",
+                   help="Ghi lại MỌI đơn trong khoảng đọc vào bảng orders (điền cột mới cho đơn cũ), không đụng dòng hàng")
     return p.parse_args()
 
 
@@ -74,6 +79,29 @@ def build_spark():
 
 
 # ----------------------------------------------------------------------------- bước 1–2: parse + bỏ trùng
+def first_version_fields(bronze_orders: DataFrame) -> DataFrame:
+    """
+    Thông tin thanh toán / vận chuyển LÚC ĐẶT ĐƠN = phiên bản SỚM NHẤT của đơn trong Bronze.
+    Không lấy bản mới nhất vì Nhanh sửa các trường này theo kết quả đơn (vd đơn hoàn → codAmount về 0,
+    đơn đã giao → đổi "Tự Vận Chuyển" thành hãng thật). Dùng bản mới nhất cho học máy là RÒ RỈ NHÃN.
+    """
+    p = (bronze_orders.select(F.from_json("data", ORDER_SCHEMA).alias("o"), "_extracted_at")
+         .where(F.col("o.info.id").isNotNull()))
+    w = Window.partitionBy("o.info.id").orderBy(F.col("o.info.updatedAt").asc(), F.col("_extracted_at").asc())
+    f = p.withColumn("_rn", F.row_number().over(w)).where("_rn = 1")
+    return f.select(
+        F.col("o.info.id").alias("order_id"),
+        F.col("o.carrier.name").alias("carrier_name_initial"),
+        F.col("o.payment.codAmount").cast(MONEY).alias("cod_amount"),
+        (F.coalesce(F.col("o.payment.transfer.amount"), F.lit(0.0)) + F.coalesce(F.col("o.payment.deposit.amount"), F.lit(0.0))
+         + F.coalesce(F.col("o.payment.credit.amount"), F.lit(0.0))).cast(MONEY).alias("prepaid_amount"),
+        F.coalesce(F.col("o.payment.discount.amount"), F.lit(0.0)).cast(MONEY).alias("order_discount_amount"),
+        F.coalesce(F.col("o.payment.usedPoints.amount"), F.lit(0.0)).cast(MONEY).alias("used_points_amount"),
+        (F.col("o.carrier.checkGoods") == 1).alias("allow_check_goods"),
+        F.col("o.carrier.shipFee").cast(MONEY).alias("ship_fee"),
+        F.col("o.carrier.customerShipFee").cast(MONEY).alias("customer_ship_fee"))
+
+
 def latest_versions(bronze_orders: DataFrame) -> DataFrame:
     """
     Parse JSON và giữ phiên bản mới nhất của mỗi đơn trong khoảng đọc.
@@ -122,7 +150,7 @@ def gift_product_ids(bronze_gift_list: DataFrame) -> DataFrame:
 
 
 # ----------------------------------------------------------------------------- bước 3–5: ba bảng Silver
-def build_orders(latest: DataFrame, deleted: DataFrame, returns: DataFrame) -> DataFrame:
+def build_orders(latest: DataFrame, deleted: DataFrame, returns: DataFrame, first: DataFrame) -> DataFrame:
     o = latest
     addr = F.col("o.shippingAddress")
     # Khách hàng: SĐT (đơn Admin) hoặc tên + địa chỉ (đơn sàn) → hash có salt, KHÔNG lưu dạng đọc được
@@ -151,9 +179,16 @@ def build_orders(latest: DataFrame, deleted: DataFrame, returns: DataFrame) -> D
                F.sha2(F.concat_ws("|", F.lit(PII_SALT), cust_raw), 256)).alias("customer_key"),
         addr["cityId"].alias("ship_city_id"),
         addr["wardId"].alias("ship_ward_id"),
+        # Giai đoạn 10 — thông tin thanh toán / giao hàng cho học máy (dự đoán huỷ / hoàn, mua lại).
+        # Chỉ lấy TỈNH (phần cuối "Phường …, Tỉnh …"), không lưu phường / địa chỉ (PII).
+        F.trim(F.element_at(F.split(addr["location"], ","), -1)).alias("ship_province"),
         F.col("_batch_id").alias("_bronze_batch_id"),
         F.col("_extracted_at").alias("_bronze_extracted_at"),
     )
+    df = df.join(first, "order_id", "left")                           # thanh toán / vận chuyển lúc đặt đơn
+    df = df.withColumn("payment_method", F.when(F.col("cod_amount") > 0,
+                                                F.when(F.col("prepaid_amount") > 0, F.lit("ket_hop")).otherwise(F.lit("cod")))
+                       .otherwise(F.lit("tra_truoc")))
     df = (df.withColumn("created_date", F.to_date("created_at"))   # session timezone = Asia/Ho_Chi_Minh → ngày VN
             .withColumn("is_wholesale", F.col("depot_id").isin(WHOLESALE_DEPOT_IDS))
             .withColumn("is_negative_received", F.col("seller_received_amount") < 0)
@@ -226,11 +261,23 @@ def build_combo_items(latest: DataFrame) -> DataFrame:
         F.current_timestamp().alias("_silver_loaded_at"))
 
 
+# Cột thêm ở giai đoạn 10 (bảng đã có → ALTER TABLE ADD COLUMN trong ensure_tables, rồi chạy --full --backfill-orders)
+NEW_ORDER_COLUMNS = ["ship_province", "payment_method", "cod_amount", "prepaid_amount", "order_discount_amount",
+                     "used_points_amount", "allow_check_goods", "ship_fee", "customer_ship_fee", "carrier_name_initial"]
+NEW_ORDER_DDL = {"ship_province": "STRING", "payment_method": "STRING", "cod_amount": "DECIMAL(18,2)",
+                 "prepaid_amount": "DECIMAL(18,2)", "order_discount_amount": "DECIMAL(18,2)",
+                 "used_points_amount": "DECIMAL(18,2)", "allow_check_goods": "BOOLEAN", "ship_fee": "DECIMAL(18,2)",
+                 "customer_ship_fee": "DECIMAL(18,2)", "carrier_name_initial": "STRING"}
+
+INITIAL_COLUMNS = ["carrier_name_initial", "cod_amount", "prepaid_amount", "order_discount_amount", "used_points_amount",
+                   "allow_check_goods", "ship_fee", "customer_ship_fee"]
+
 ORDER_COLUMNS = ["order_id", "app_order_id", "sale_channel_id", "shop_id", "depot_id", "order_type", "status_code",
                  "created_at", "created_date", "updated_at", "delivered_at", "carrier_name",
                  "seller_received_amount", "platform_fee_amount", "line_count", "item_qty", "customer_key",
                  "ship_city_id", "ship_ward_id", "is_wholesale", "is_negative_received", "is_deleted", "deleted_at",
-                 "has_return_bill", "has_partial_return", "_bronze_batch_id", "_bronze_extracted_at", "_silver_loaded_at"]
+                 "has_return_bill", "has_partial_return", "_bronze_batch_id", "_bronze_extracted_at", "_silver_loaded_at",
+                 *NEW_ORDER_COLUMNS]
 LINE_COLUMNS = ["order_line_id", "order_id", "line_no", "product_id", "sku_code", "product_name", "quantity", "unit_price",
                 "gross_amount", "discount_amount", "revenue_amount", "nhanh_total_amount", "avg_cost", "cost_amount",
                 "is_combo", "is_gift", "created_date", "_silver_loaded_at"]
@@ -243,7 +290,10 @@ DDL = {
         line_count INT, item_qty INT, customer_key STRING, ship_city_id INT, ship_ward_id INT,
         is_wholesale BOOLEAN, is_negative_received BOOLEAN, is_deleted BOOLEAN, deleted_at TIMESTAMP,
         has_return_bill BOOLEAN, has_partial_return BOOLEAN,
-        _bronze_batch_id STRING, _bronze_extracted_at TIMESTAMP, _silver_loaded_at TIMESTAMP""",
+        _bronze_batch_id STRING, _bronze_extracted_at TIMESTAMP, _silver_loaded_at TIMESTAMP,
+        ship_province STRING, payment_method STRING, cod_amount DECIMAL(18,2), prepaid_amount DECIMAL(18,2),
+        order_discount_amount DECIMAL(18,2), used_points_amount DECIMAL(18,2), allow_check_goods BOOLEAN,
+        ship_fee DECIMAL(18,2), customer_ship_fee DECIMAL(18,2), carrier_name_initial STRING""",
     T_LINES: """
         order_line_id BIGINT, order_id BIGINT, line_no INT, product_id BIGINT, sku_code STRING, product_name STRING,
         quantity INT, unit_price DECIMAL(18,2), gross_amount DECIMAL(18,2), discount_amount DECIMAL(18,2),
@@ -267,6 +317,12 @@ def ensure_tables(spark):
             TBLPROPERTIES ('write.format.default'='parquet', 'write.parquet.compression-codec'='zstd',
                            'format-version'='2')
         """)
+    # bảng orders tạo từ trước giai đoạn 10 → thêm cột mới (Iceberg đổi schema không cần ghi lại dữ liệu)
+    have = {f.name for f in spark.table(T_ORDERS).schema.fields}
+    for col, typ in NEW_ORDER_DDL.items():
+        if col not in have:
+            spark.sql(f"ALTER TABLE {T_ORDERS} ADD COLUMN {col} {typ}")
+            print(f"  + thêm cột {col} vào {T_ORDERS}")
 
 
 def changed_orders(spark, orders: DataFrame) -> DataFrame:
@@ -392,9 +448,26 @@ def main():
     gifts = gift_product_ids(spark.table(f"{BRONZE}.manual_gift_list"))
 
     first_load = spark.table(T_ORDERS).limit(1).count() == 0
-    orders = build_orders(latest, deleted, returns)
-    upd = (orders if first_load else changed_orders(spark, orders)).persist()
-    n_upd = upd.count()
+    first = first_version_fields(bronze)
+    orders = build_orders(latest, deleted, returns, first)
+    if not first_load and not args.backfill_orders:
+        # chạy tăng dần: khoảng đọc có thể không chứa phiên bản đầu của đơn cũ → giữ giá trị "lúc đặt" đã lưu ở Silver
+        old = spark.table(T_ORDERS).select("order_id", *[F.col(c).alias(f"_old_{c}") for c in INITIAL_COLUMNS])
+        orders = orders.join(old, "order_id", "left")
+        for c in INITIAL_COLUMNS:
+            orders = orders.withColumn(c, F.coalesce(F.col(f"_old_{c}"), F.col(c))).drop(f"_old_{c}")
+        orders = orders.withColumn("payment_method", F.when(F.col("cod_amount") > 0,
+                                   F.when(F.col("prepaid_amount") > 0, F.lit("ket_hop")).otherwise(F.lit("cod")))
+                                   .otherwise(F.lit("tra_truoc"))).select(*ORDER_COLUMNS)
+    if args.backfill_orders and not first_load:
+        upd = orders.persist()
+        n_upd = upd.count()
+        print(f"  backfill: ghi lại {n_upd:,} đơn (chỉ bảng orders)")
+        write_orders(spark, upd)
+        n_upd = 0                                     # không ghi lại dòng hàng / combo
+    else:
+        upd = (orders if first_load else changed_orders(spark, orders)).persist()
+        n_upd = upd.count()
 
     if n_upd:
         ids = upd.select("order_id")

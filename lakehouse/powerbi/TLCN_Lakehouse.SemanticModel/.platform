@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "TLCN_Lakehouse"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "ae575d0f-e5e7-53fc-9360-b1363571c945"
+  }
+}
